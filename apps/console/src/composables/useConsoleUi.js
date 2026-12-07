@@ -26,18 +26,18 @@ const ICONS = {
 const WRAP = {
   blue: 'bg-info-500/15',
   green: 'bg-success-500/15',
-  cyan: 'bg-cyan-500/15',
+  cyan: 'bg-category-cyan/15',
   orange: 'bg-warning-500/15',
-  purple: 'bg-purple-500/15',
+  purple: 'bg-category-purple/15',
   red: 'bg-danger-500/15'
 }
 
 const TINT = {
   blue: 'text-info-300',
   green: 'text-success-300',
-  cyan: 'text-cyan-400',
+  cyan: 'text-category-cyan-fg',
   orange: 'text-warning-300',
-  purple: 'text-purple-300',
+  purple: 'text-category-purple-fg',
   red: 'text-danger-300'
 }
 

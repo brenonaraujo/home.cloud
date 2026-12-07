@@ -28,6 +28,11 @@ export default {
         success: colors.emerald,
         warning: colors.amber,
         danger: colors.red,
+        // Service icons: tells one service from another, carries no status.
+        category: {
+          cyan: { DEFAULT: colors.cyan[500], fg: colors.cyan[400] },
+          purple: { DEFAULT: colors.purple[500], fg: colors.purple[300] }
+        },
         surface: {
           DEFAULT: token('surface'),
           raised: token('surface-raised'),

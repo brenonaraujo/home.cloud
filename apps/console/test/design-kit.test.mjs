@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import palette from 'tailwindcss/colors.js'
 import tailwind from '../tailwind.config.js'
 import {
   accessKeys,
@@ -23,7 +24,7 @@ function walk(dir) {
   })
 }
 
-const vueFiles = walk(join(root, 'src')).filter((f) => f.endsWith('.vue'))
+const styledFiles = [...walk(join(root, 'src')).filter((f) => /\.(?:vue|js)$/.test(f)), join(root, 'index.html')]
 
 function hex(h) {
   const n = h.replace('#', '')
@@ -58,6 +59,13 @@ describe('bc-ui tokens (#44 fase 1)', () => {
     assert.deepEqual(Object.keys(tailwind.theme.extend.borderRadius).sort(), ['card', 'control', 'overlay'])
   })
 
+  it('keeps service category colours apart from semantic ones, with the same values', () => {
+    assert.deepEqual(colors.category, {
+      cyan: { DEFAULT: palette.cyan[500], fg: palette.cyan[400] },
+      purple: { DEFAULT: palette.purple[500], fg: palette.purple[300] }
+    })
+  })
+
   it('meets WCAG AA on every surface', () => {
     const surfaces = ['#030712', '#111827', '#1f2937']
     for (const bg of surfaces) {
@@ -77,22 +85,69 @@ describe('bc-ui tokens (#44 fase 1)', () => {
   })
 })
 
-describe('no loose styling in screens (#44 acceptance)', () => {
+const HUES = 'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
+
+// `samples` prove that each rule catches what it names; `allowed` is the token way out.
+const RULES = {
+  'text under 12px': {
+    pattern: /text-\[(?:[0-9]|1[01])px\]/,
+    samples: ['text-[9px]', 'text-[11px]'],
+    allowed: ['text-xs', 'text-[12px]', 'text-eyebrow']
+  },
+  'raw Tailwind palette': {
+    pattern: new RegExp(`\\b(?:${HUES})[-.](?:50|[1-9]00|950)\\b`),
+    samples: [...HUES.split('|').map((hue) => `bg-${hue}-500/15`), 'hover:border-t-gray-50', 'from-sky-950', "theme('colors.gray.500')"],
+    allowed: ['bg-brand-500', 'text-danger-300', 'bg-category-cyan/15', 'text-category-purple-fg']
+  },
+  'raw white border': {
+    pattern: /border-white\//,
+    samples: ['border-white/10'],
+    allowed: ['border-line']
+  },
+  'radius outside the tokens': {
+    pattern: /(?<![\w-])rounded(?:-(?:[trblse]|[tb][lr]|[se][se]))?(?:-(?:sm|md|lg|[23]?xl))?(?![\w-])/,
+    samples: ['h-4 rounded border', 'sm:rounded', 'rounded-t', 'rounded-sm', 'rounded-md', 'rounded-lg', 'rounded-xl', 'rounded-2xl', 'rounded-tl-3xl'],
+    allowed: ['rounded-control', 'rounded-t-overlay', 'rounded-card', 'rounded-full']
+  },
+  'type scale above 3xl': {
+    pattern: /\btext-[4-9]xl\b/,
+    samples: ['text-4xl', 'lg:text-9xl'],
+    allowed: ['text-3xl', 'text-page-title']
+  },
+  'brand colour as rgb()': {
+    pattern: /rgba?\(\s*118[\s,]+185[\s,]+0\b/,
+    samples: ['rgb(118 185 0 / 0.35)', 'rgba(118, 185, 0, 0.5)', 'rgb(118,185,0)'],
+    allowed: ["theme('colors.brand.500 / 35%')", 'rgb(0 0 0 / 0.35)']
+  }
+}
+
+// Known debt. The list is exact: fixing a file means removing its line here.
+const PENDING = {
+  'radius outside the tokens': ['src/components/console/ConsoleSearch.vue'], // #63
+  'brand colour as rgb()': ['src/components/HermesDock.vue'] // #64
+}
+
+describe('no loose styling in screens (#44 acceptance, #62)', () => {
   const offenders = (pattern) =>
-    vueFiles.filter((f) => pattern.test(readFileSync(f, 'utf8'))).map((f) => relative(root, f))
+    styledFiles.filter((f) => pattern.test(readFileSync(f, 'utf8'))).map((f) => relative(root, f))
 
-  it('has no text under 12px', () => {
-    assert.deepEqual(offenders(/text-\[(?:[0-9]|1[01])px\]/), [])
+  it('scans .vue, .js and index.html', () => {
+    const scanned = styledFiles.map((f) => relative(root, f))
+    for (const file of ['index.html', 'src/composables/useConsoleUi.js', 'src/pages/console/Billing.vue']) {
+      assert.ok(scanned.includes(file), file)
+    }
   })
 
-  it('has no low-contrast grays for text', () => {
-    assert.deepEqual(offenders(/text-gray-(?:500|600|700)/), [])
-  })
+  for (const [name, { pattern, samples, allowed }] of Object.entries(RULES)) {
+    it(`catches ${name}`, () => {
+      for (const sample of samples) assert.match(sample, pattern)
+      for (const sample of allowed) assert.doesNotMatch(sample, pattern)
+    })
 
-  it('uses tokens instead of raw palettes for chrome', () => {
-    assert.deepEqual(offenders(/\b(?:bg|text|border)-(?:blue|gray|amber|emerald|orange)-\d{2,3}/), [])
-    assert.deepEqual(offenders(/border-white\/|rounded-(?:md|lg|xl|3xl)\b/), [])
-  })
+    it(`has no ${name} beyond the pending files`, () => {
+      assert.deepEqual(offenders(pattern), PENDING[name] || [])
+    })
+  }
 
   it('keeps orange out of the Hermes FAB', () => {
     const dock = read('src/components/HermesDock.vue')
@@ -142,6 +197,16 @@ describe('bc-ui components (#44 fase 1)', () => {
   it('exposes /_kit only in development', () => {
     const main = read('src/main.js')
     assert.match(main, /import\.meta\.env\.DEV[\s\S]*_kit[\s\S]*Kit\.vue/)
+    const importers = styledFiles.filter((f) => /\/kit\/Kit\w+\.vue'/.test(readFileSync(f, 'utf8')))
+    assert.deepEqual(importers.map((f) => relative(root, f)), ['src/pages/console/Kit.vue'])
+  })
+
+  it('shows every component in /_kit, and the splash with and without error', () => {
+    const sections = walk(join(root, 'src/pages/console/kit')).map((f) => readFileSync(f, 'utf8'))
+    const page = [read('src/pages/console/Kit.vue'), ...sections].join('\n')
+    for (const name of kit) assert.match(page, new RegExp(`<${name}[\\s>]`), name)
+    const splashes = page.match(/<BcSplash\b[^>]*>/g)
+    assert.deepEqual(splashes.map((tag) => /\serror\b/.test(tag)).sort(), [false, true])
   })
 
   it('documents the kit and records the decision', () => {
