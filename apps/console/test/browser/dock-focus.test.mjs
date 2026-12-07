@@ -2,7 +2,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startApp } from './harness.mjs'
-import { assertFocused, button, isFocused, walk, withAgent } from './shell.mjs'
+import { assertFocused, button, isFocused, slowFrame, walk, withAgent } from './shell.mjs'
 
 let app
 before(async () => { app = await startApp() })
@@ -22,18 +22,22 @@ async function openWith(page, opener) {
   await assertFocused(close(page), 'o foco entra no cabeçalho')
 }
 
+async function assertCircles(page) {
+  for (const key of ['Tab', 'Shift+Tab']) {
+    const stops = await walk(page, key, 9, DOCK)
+    assert.deepEqual(stops.filter((stop) => !stop.inside), [], `${key} saiu do dock`)
+    const names = new Set(stops.map((stop) => stop.name))
+    assert.equal(names.has('IFRAME'), true, `${key} passa pelo terminal`)
+    assert.equal(names.size >= 3, true, `${key} circula: ${[...names]}`)
+  }
+}
+
 for (const width of [375, 768, 1280]) {
   test(`dock a ${width}px: Tab e Shift+Tab circulam entre cabeçalho, terminal e botão flutuante`, () =>
     withAgent(app, { path: '/hermes', width }, async (page) => {
       await openWith(page, fab(page))
       await field(page).waitFor()
-      for (const key of ['Tab', 'Shift+Tab']) {
-        const stops = await walk(page, key, 9, DOCK)
-        assert.deepEqual(stops.filter((stop) => !stop.inside), [], `${key} saiu do dock`)
-        const names = new Set(stops.map((stop) => stop.name))
-        assert.equal(names.has('IFRAME'), true, `${key} passa pelo terminal`)
-        assert.equal(names.size >= 3, true, `${key} circula: ${[...names]}`)
-      }
+      await assertCircles(page)
     }))
 
   test(`dock a ${width}px: Esc fecha e o foco volta a quem abriu`, () =>
@@ -51,6 +55,14 @@ for (const width of [375, 768, 1280]) {
       }
     }))
 }
+
+test('dock com o terminal lento: o foco demora a entrar no iframe e continua preso', () =>
+  withAgent(app, { path: '/hermes' }, async (page) => {
+    await openWith(page, fab(page))
+    await field(page).waitFor()
+    await slowFrame(page, 6)
+    await assertCircles(page)
+  }))
 
 test('dock: se quem abriu sumiu, o foco vai para o botão flutuante', () =>
   withAgent(app, { path: '/hermes' }, async (page) => {
