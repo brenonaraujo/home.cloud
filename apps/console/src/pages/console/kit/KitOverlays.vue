@@ -7,7 +7,7 @@
         <BcMenuItem href="https://brenon.cloud" target="_blank">External</BcMenuItem>
         <BcMenuItem danger>Delete</BcMenuItem>
       </BcMenu>
-      <BcMenu id="kit-session" label="Session menu" size="sm" width="md" align="left">
+      <BcMenu id="kit-session" label="Session menu" size="sm" width="md">
         <template #icon><UserIcon class="h-4 w-4" /></template>
         <template #trigger>Ada Example</template>
         <div class="border-b border-line px-3 py-2" role="none">

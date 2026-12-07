@@ -6,7 +6,7 @@
       </span>
     </template>
     <template #trigger>
-      <span class="block max-w-[7rem] truncate lg:max-w-[9rem]">{{ sessionLabel }}</span>
+      <span class="block max-w-[6.5rem] truncate lg:max-w-[8.5rem]">{{ sessionLabel }}</span>
     </template>
     <div class="border-b border-line px-3 py-2" role="none">
       <p class="truncate text-sm text-fg">{{ sessionLabel }}</p>
