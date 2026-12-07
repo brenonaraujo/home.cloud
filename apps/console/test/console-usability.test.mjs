@@ -59,19 +59,7 @@ describe('AC-1 — three subjects, three destinations', () => {
     )
   })
 
-  it('reaches account and billing from session identity, not as catalog peers', () => {
-    const topbar = src('components/console/ConsoleTopbar.vue')
-    const menuStart = topbar.indexOf('role="menu"')
-    assert.ok(menuStart > 0)
-    const menu = topbar.slice(menuStart)
-    assert.match(menu, /to="\/account"/)
-    assert.match(menu, /to="\/billing"/)
-    assert.match(menu, /auth\.logout/)
-    assert.doesNotMatch(menu, /\/notifications/)
-    assert.doesNotMatch(menu, /HOUSE_STATUS|uptime\.brenon\.cloud/)
-    assert.match(topbar.slice(0, menuStart), /to="\/notifications"/)
-  })
-
+  // The session menu's exact items, and notices outside it: test/browser/session-menu.test.mjs.
   it('does not put account, billing or notices on home as catalog peers', () => {
     const home = src('pages/console/Home.vue')
     assert.doesNotMatch(home, /to="\/account"/)
@@ -131,20 +119,13 @@ describe('AC-3 — first surface on a phone is the catalog', () => {
     const topbar = src('components/console/ConsoleTopbar.vue')
     assert.match(topbar, /<div class="min-w-0 flex-1">\s*<ConsoleSearch/)
   })
-
-  it('keeps identity menu targets at least 44px', () => {
-    const topbar = src('components/console/ConsoleTopbar.vue')
-    const menu = topbar.slice(topbar.indexOf('role="menu"'))
-    assert.match(menu, /min-h-\[44px\]/)
-  })
 })
 
 describe('AC-5 — back is not logout; health is not catalog', () => {
   it('lands logout on the public site and back on the company hostname', () => {
     const auth = src('stores/authStore.js')
-    const topbar = src('components/console/ConsoleTopbar.vue')
     assert.match(auth, /postLogoutRedirectUri/)
-    assert.match(topbar, /auth\.logout/)
+    // One logout per choice is counted in test/browser/session-menu.test.mjs.
     assert.equal(SITE_HOME, 'https://brenon.cloud/')
   })
 })
@@ -163,24 +144,7 @@ describe('issue #39 — session identity is operable, not just declared', () => 
     assert.match(cls, /\bz-(30|40|50)\b/)
   })
 
-  it('keeps the session identity control from shrinking away at 375', () => {
-    const topbar = src('components/console/ConsoleTopbar.vue')
-    const start = topbar.indexOf('ref="menuRoot"')
-    assert.ok(start > 0)
-    const trigger = topbar.slice(Math.max(0, start - 80), topbar.indexOf('role="menu"'))
-    assert.match(trigger, /relative shrink-0/)
-    assert.match(trigger, /min-h-\[44px\]/)
-    assert.match(trigger, /min-w-\[44px\]/)
-    assert.doesNotMatch(trigger, /\bhidden\b/)
-  })
-
-  it('keeps the session label visible on every SPEC width', () => {
-    const topbar = src('components/console/ConsoleTopbar.vue')
-    const label = topbar.match(/<span class="([^"]+)"[^>]*>\{\{\s*sessionLabel/)
-    assert.ok(label, 'visible sessionLabel in the identity control')
-    assert.doesNotMatch(label[1], /\bhidden\b/)
-  })
-
+  // Size and visible label at 375, 768 and 1280 are measured in test/browser/session-menu.test.mjs.
   it('recognizes a session without a display name via email', () => {
     const ui = src('composables/useConsoleUi.js')
     const match = ui.match(

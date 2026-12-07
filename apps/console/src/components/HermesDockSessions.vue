@@ -1,14 +1,15 @@
 <template>
-  <a
+  <BcButton
     v-if="allowed"
     :href="dashboardHref"
     target="_blank"
     rel="noopener noreferrer"
-    class="inline-flex min-h-[44px] items-center rounded-control px-2 text-xs text-fg-muted hover:bg-white/5 hover:text-fg"
+    variant="ghost"
+    size="sm"
     @click.prevent="openDashboard"
   >
     {{ t('console.site.dockOpenDashboard') }}
-  </a>
+  </BcButton>
 </template>
 
 <script setup>
@@ -19,6 +20,7 @@ import {
   hermesDashboardUrl,
   openNativeSurface
 } from '../api/hermesSessions.js'
+import { BcButton } from './bc/index.js'
 
 const props = defineProps({
   instance: { type: Object, default: null }

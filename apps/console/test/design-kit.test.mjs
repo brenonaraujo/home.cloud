@@ -122,9 +122,7 @@ const RULES = {
 }
 
 // Known debt. The list is exact: fixing a file means removing its line here.
-const PENDING = {
-  'brand colour as rgb()': ['src/components/HermesDock.vue'] // #64
-}
+const PENDING = {}
 
 describe('no loose styling in screens (#44 acceptance, #62)', () => {
   const offenders = (pattern) =>
@@ -149,9 +147,10 @@ describe('no loose styling in screens (#44 acceptance, #62)', () => {
   }
 
   it('keeps orange out of the Hermes FAB', () => {
-    const dock = read('src/components/HermesDock.vue')
-    assert.equal(dock.includes('#f4911e'), false)
-    assert.match(dock, /colors\.brand\.500/)
+    const fab = read('src/components/HermesDockFab.vue')
+    assert.equal(fab.includes('#f4911e'), false)
+    assert.match(fab, /background: theme\('colors\.brand\.500'\)/)
+    assert.equal(read('src/components/HermesDock.vue').includes('#f4911e'), false)
   })
 })
 
@@ -251,6 +250,23 @@ describe('screens (#44 fases 2 e 3)', () => {
     assert.match(read('src/components/console/ConsoleSearch.vue'), /<BcCombobox\b/)
     const imports = [...read('src/components/bc/BcCombobox.vue').matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)]
     assert.deepEqual(imports.map(([, source]) => source), ['vue'])
+  })
+})
+
+describe('topbar and dock use the kit (#64)', () => {
+  const files = [
+    'console/ConsoleTopbar.vue', 'console/ConsoleSessionMenu.vue', 'ui/LanguageSelector.vue', 'HermesDock.vue', 'HermesDockSessions.vue'
+  ]
+  for (const file of files) {
+    it(`${file} has no hand-made button, link, menu or alert`, () => {
+      const source = read(`src/components/${file}`)
+      assert.doesNotMatch(source, /<(?:button|a)\b|role="(?:menu|menuitem|menuitemradio|alert)"|useMenu|v-html/)
+      assert.match(source, /<Bc(?:Button|Menu)\b/)
+    })
+  }
+
+  it('keeps the topbar and the dock within 150 lines', () => {
+    for (const file of files) assert.ok(read(`src/components/${file}`).trimEnd().split('\n').length <= 150, file)
   })
 })
 

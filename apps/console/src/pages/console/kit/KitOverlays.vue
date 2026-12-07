@@ -7,6 +7,20 @@
         <BcMenuItem href="https://brenon.cloud" target="_blank">External</BcMenuItem>
         <BcMenuItem danger>Delete</BcMenuItem>
       </BcMenu>
+      <BcMenu id="kit-session" label="Session menu" size="sm" width="md">
+        <template #icon><UserIcon class="h-4 w-4" /></template>
+        <template #trigger>Ada Example</template>
+        <div class="border-b border-line px-3 py-2" role="none">
+          <p class="truncate text-sm text-fg">Ada Example</p>
+          <p class="truncate font-mono text-xs text-fg-muted">ada@example.test</p>
+        </div>
+        <BcMenuItem>Item</BcMenuItem>
+        <div class="my-1 border-t border-line" role="none" />
+        <BcMenuItem>Last item</BcMenuItem>
+      </BcMenu>
+      <BcMenu id="kit-choice" :label="`Size: ${size}`" menu-label="Choose a size" variant="ghost" size="sm" width="sm" placement="top-below-lg">
+        <BcMenuItem v-for="name in ['Small', 'Large']" :key="name" :checked="size === name" @click="size = name">{{ name }}</BcMenuItem>
+      </BcMenu>
       <BcButton @click="$emit('update:open', true)">Open dialog</BcButton>
     </div>
     <BcTabs id="kit-tabs" v-model="tab" class="mt-6" label="Kit tabs" :tabs="[{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }, { id: 'three', label: 'Three' }]">
@@ -26,6 +40,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { UserIcon } from '../../../components/icons/Icons.js'
 import { BcButton, BcDialog, BcMenu, BcMenuItem, BcTabs } from '../../../components/bc/index.js'
 
 defineProps({
@@ -34,4 +49,5 @@ defineProps({
 defineEmits(['update:open'])
 
 const tab = ref('one')
+const size = ref('Small')
 </script>

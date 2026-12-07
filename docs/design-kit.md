@@ -53,7 +53,7 @@ Contraste medido e travado em teste (`test/design-kit.test.mjs`).
 | `BcBadge` · `BcStatus` | Badge por tom; status de instância (ponto + texto): Iniciando · Ativa · Parada · Erro. |
 | `BcEmptyState` | Ícone, título, texto e ações. Usado no 404. |
 | `BcSkeleton` · `BcSplash` | Carregamento de bloco; tela de boot/autenticação com logo. |
-| `BcMenu` + `BcMenuItem` | Menu button (setas, Home/End, Esc devolve o foco). |
+| `BcMenu` + `BcMenuItem` | Menu button (setas, Home/End, Esc devolve o foco). `label` dá nome ao botão e ao menu; `menu-label` separa os dois. O slot `trigger` troca o conteúdo do botão e recebe `open`. `width` (`auto · sm · md`) e `placement` (`bottom · top-below-lg`). Cabeçalho e divisória levam `role="none"`: clicar neles não fecha o menu. `close()` fecha de fora, com `restoreFocus` opcional. Item com `checked` (true ou false) é de escolha única (`menuitemradio`). |
 | `BcDialog` | Modal com trap de foco, Esc e retorno do foco. |
 | `BcTabs` | Abas com setas/Home/End e `aria-controls`. |
 | `BcDescriptionList` | Pares rótulo/valor. |
@@ -87,3 +87,6 @@ Blocos que ficam fora dos `Bc*`, já com os tokens do kit. Exceção nova entra 
 | `Billing.vue` | Card de plano (`<li>`) | O plano atual troca borda e fundo para `brand`, e `BcPanel` só tem o tom `danger`. É o único uso; um tom novo no kit não se paga. |
 | `Hermes.vue` | "Detalhes técnicos" (`<details>`) | Abre e fecha com o elemento nativo, com teclado e leitor de tela. O kit não tem componente de expandir, e `BcPanel` não tem `<summary>`. |
 | `Hermes.vue` | Nota de limite do terminal, na aba de acesso | Texto fixo dentro de um `BcPanel`, num poço `surface-sunken`. `BcAlert` daria ícone e cor de aviso a algo que não é um estado. |
+| `ConsoleTopbar.vue` | Link do plano (`router-link` em volta de `BcBadge`) | O selo é o próprio link. `BcButton` poria borda ou margem interna em volta dele. |
+| `HermesDock.vue` | Painel do agente (`role="dialog"`) | `BcDialog` é modal e desmonta ao fechar. O iframe precisa continuar montado, para o terminal não recarregar, e a página atrás continua em uso. |
+| `HermesDockFab.vue` | Botão flutuante | Redondo, com brilho e giro ao abrir, e é o único do console. Uma variante de `BcButton` só para ele não se paga. |

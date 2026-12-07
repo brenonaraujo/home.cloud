@@ -59,15 +59,9 @@ describe('document.title per route (#44 fase 0)', () => {
 })
 
 describe('user menu keyboard (#44 fase 0)', () => {
-  const topbar = read('src/components/console/ConsoleTopbar.vue')
   const menu = read('src/composables/useMenu.js')
 
-  it('wires the session menu to the shared menu-button behaviour', () => {
-    assert.match(topbar, /useMenu\(\)/)
-    assert.match(topbar, /@keydown="onTriggerKey"/)
-    assert.match(topbar, /@keydown="onMenuKey"/)
-  })
-
+  // The session menu itself (keys, focus, roles, tabindex) is driven in test/browser/session-menu.test.mjs.
   it('handles arrows, Home/End and Esc with focus back on the trigger', () => {
     for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Escape', 'Tab']) {
       assert.match(menu, new RegExp(`case '${key}'`), key)
@@ -75,10 +69,5 @@ describe('user menu keyboard (#44 fase 0)', () => {
     assert.match(menu, /closeMenu\(\{ restoreFocus: true \}\)/)
     assert.match(menu, /event\.key === 'ArrowDown'[\s\S]*openMenu\(0\)/)
     assert.match(menu, /event\.key === 'ArrowUp'[\s\S]*openMenu\(-1\)/)
-  })
-
-  it('keeps menu items out of the tab order (roving focus)', () => {
-    const items = topbar.match(/role="menuitem"\s+tabindex="-1"/g) || []
-    assert.equal(items.length, 3)
   })
 })
