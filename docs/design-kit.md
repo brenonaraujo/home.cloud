@@ -48,6 +48,7 @@ Contraste medido e travado em teste (`test/design-kit.test.mjs`).
 | `BcPageHeader` | Breadcrumb + eyebrow + título + subtítulo + slot `actions`. O `document.title` vem da rota (`meta.titleKey`) ou de `usePageTitle()`. |
 | `BcServiceCard` · `BcServiceRow` | Card de serviço (card inteiro clicável, ações no rodapé) e linha de lista. |
 | `BcField` + `BcInput` · `BcSelect` · `BcTextarea` · `BcCheckbox` | Rótulo, dica, erro (`role="alert"`) e nota; `BcInput` aceita `prefix` (`agent-`). |
+| `BcCombobox` | Campo de busca com lista de opções (setas, Enter, Esc fecha a lista e depois limpa o texto). Recebe `options` já filtradas (`value`, `label` e, se quiser, `hint`, `icon`, `iconClass`) e devolve a escolha em `select`; o texto é o `v-model` e a lista, `v-model:open`. Slots `leading` e `trailing`. `dismiss` avisa do Esc sem texto, e `outside`, do clique fora de `boundary`. Catálogo, navegação, ⌘K e folha mobile ficam em `ConsoleSearch`. |
 | `BcAlert` | `info · success · warning · danger`; `role="status"` ou `alert`. |
 | `BcBadge` · `BcStatus` | Badge por tom; status de instância (ponto + texto): Iniciando · Ativa · Parada · Erro. |
 | `BcEmptyState` | Ícone, título, texto e ações. Usado no 404. |
@@ -63,7 +64,7 @@ Composables: `usePlan()` (id, rótulo, cota, pago), `useMenu()`, `useFocusTrap()
 ## Regras
 
 **Faça**
-- Use `Bc*` para botão, painel, campo, alerta, badge, empty state, menu e diálogo.
+- Use `Bc*` para botão, painel, campo, busca com lista, alerta, badge, empty state, menu e diálogo.
 - Uma ação primária por contexto. O resto é secundária ou vai para "Mais ações".
 - Ações destrutivas ficam numa zona de perigo, no fim da página, com `BcDialog` e confirmação digitada quando apagam dados.
 - Toda copy nova em `en` **e** `pt` (ADR-0001). Dinheiro em BRL sempre `pt-BR` (`R$ 29,90`).
