@@ -8,9 +8,11 @@ Shell do membro. Control plane UI extraído de `brenon.cloud` (F1.1 / issue #3).
 
 ## Local
 
+Node 22 ou mais novo (`engines` no `package.json`). O CI usa Node 22.
+
 ```bash
 cd apps/console
-npm install
+npm ci
 npm test
 npm run dev
 # http://localhost:5173/  → overview
