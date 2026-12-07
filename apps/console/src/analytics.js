@@ -137,11 +137,11 @@ function wireAnalytics(router, env) {
     }
   }
 
-  router.afterEach((to) => {
+  router.afterEach((to, _from, failure) => {
     try {
       applyOptOut(location.search, localStorage)
       stripNocount()
-      track(to)
+      if (!failure) track(to)
     } catch (err) {
       console.error('analytics track:', err)
     }

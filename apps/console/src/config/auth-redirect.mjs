@@ -1,0 +1,74 @@
+import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts'
+import { oidcSettings } from './auth.js'
+
+function within(ms, promise) {
+  let timer
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), ms)
+  })
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
+}
+
+/**
+ * Leva a página ao provedor. No caminho feliz a página sai e a promise não
+ * termina. Rejeita se o provedor não responder em `ms` ou se `signal` abortar;
+ * resolve se a pessoa voltar e o navegador restaurar esta página do cache.
+ * Se outra navegação começar antes, ela ganha: aqui nada navega nem a interrompe.
+ * Com sessão (`hasSession`), o limite só avisa: parar a página cancelaria as chamadas
+ * à API em andamento, e a ida que a pessoa pediu ainda pode abrir atrasada.
+ */
+export async function redirectToProvider(manager, returnTo, ms, { signal, hasSession }) {
+  const listeners = new AbortController()
+  const on = (target, type, fn) => target.addEventListener(type, fn, { signal: listeners.signal })
+  let redirecting = false
+  let overtaken = false
+  const cancelled = new Promise((_, reject) => on(signal, 'abort', () => reject(new Error('cancelled'))))
+  // O primeiro beforeunload depois do redirect é o dele; qualquer outro é de outra navegação.
+  on(window, 'beforeunload', () => {
+    if (redirecting) redirecting = false
+    else overtaken = true
+  })
+  try {
+    // Separado do redirect, para que uma resposta atrasada nunca navegue sozinha.
+    await Promise.race([within(ms, manager.metadataService.getMetadata()), cancelled])
+    if (overtaken) throw new Error('overtaken')
+    const restored = new Promise((resolve, reject) => {
+      // signinRedirect também resolve no pageshow da carga inicial: só o erro interessa.
+      on(window, 'pageshow', (event) => event.persisted && resolve())
+      redirecting = true
+      manager.signinRedirect({ state: { returnTo } }).catch(reject)
+    })
+    await Promise.race([within(ms, restored), cancelled]).catch((err) => {
+      if (!hasSession && !overtaken && !signal.aborted) window.stop()
+      throw err
+    })
+  } finally {
+    listeners.abort()
+  }
+}
+
+/**
+ * Conclui o login em até `ms`. O oidc-client-ts grava a sessão por conta própria,
+ * então a troca roda num gerente com armazenamento em memória: só o resultado que
+ * chega a tempo vira sessão, e uma resposta atrasada não tem onde gravar.
+ */
+export async function completeAtProvider(manager, ms) {
+  const userStore = new WebStorageStateStore({ store: new InMemoryWebStorage() })
+  const draft = new UserManager({ ...oidcSettings(), userStore })
+  const user = await within(ms, draft.signinRedirectCallback())
+  await manager.storeUser(user)
+  return user
+}
+
+export async function signOutAtProvider(manager, hint, home) {
+  try {
+    await manager.signoutRedirect({ id_token_hint: hint, post_logout_redirect_uri: home })
+  } catch {
+    try {
+      await manager.removeUser()
+    } catch {
+      /* still send them home */
+    }
+    window.location.replace(home)
+  }
+}

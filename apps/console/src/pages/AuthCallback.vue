@@ -1,12 +1,12 @@
 <template>
-  <BcSplash :message="t('auth.completing')" />
+  <EntryScreen :message="t('auth.completing')" />
 </template>
 
 <script setup>
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import BcSplash from '../components/bc/BcSplash.vue'
+import EntryScreen from '../components/EntryScreen.vue'
 import { useAuthStore } from '../stores/authStore'
 import { PATHS } from '../config/console-paths.mjs'
 
@@ -19,7 +19,9 @@ onMounted(async () => {
     const to = await auth.completeLogin()
     router.replace(to)
   } catch {
-    router.replace(PATHS.overview)
+    // Sem sessão o guard barra "/", e navegação barrada não troca a URL.
+    if (auth.isAuthenticated) router.replace(PATHS.overview)
+    else router.options.history.replace(PATHS.overview)
   }
 })
 </script>

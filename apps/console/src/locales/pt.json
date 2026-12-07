@@ -388,6 +388,7 @@
     "completing": "Concluindo o acesso…",
     "continuing": "Abrindo o console…",
     "identityError": "A identidade da casa não está disponível para um login novo. Isso não é produto fora do ar.",
+    "notCompleted": "O acesso não foi concluído.",
     "retry": "Tentar entrar de novo"
   },
   "bc": {

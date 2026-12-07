@@ -3,7 +3,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { useAuthStore } from './stores/authStore'
-import { AUTH_CALLBACK_PATH, AUTH_CONTINUE_PATH, isLiveOidc } from './config/auth.js'
+import { AUTH_CALLBACK_PATH, AUTH_CONTINUE_PATH } from './config/auth.js'
+import { createEntryGuard } from './config/entry-guard.mjs'
 import { PATHS } from './config/console-paths.mjs'
 import { htmlLang, pageTitle } from './config/console-title.mjs'
 import { pageTitleOverride } from './composables/usePageTitle.js'
@@ -89,15 +90,7 @@ app.use(router)
 app.use(pinia)
 app.use(i18n)
 
-router.beforeEach(async (to) => {
-  const auth = useAuthStore()
-  if (!auth.ready) await auth.hydrate()
-  if (!isLiveOidc()) return true
-  if (to.path === AUTH_CALLBACK_PATH || to.path === AUTH_CONTINUE_PATH) return true
-  if (auth.isAuthenticated) return true
-  await auth.login(to.fullPath)
-  return false
-})
+router.beforeEach(createEntryGuard(() => useAuthStore()))
 
 watchEffect(() => {
   const route = router.currentRoute.value

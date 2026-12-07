@@ -202,7 +202,10 @@ describe('issue #39 — session identity is operable, not just declared', () => 
     assert.doesNotMatch(unauth, /to="\/billing"/)
     assert.doesNotMatch(unauth, /auth\.logout/)
     assert.match(unauth, /auth\.signingIn/)
-    assert.match(unauth, /auth\.identityError/)
+    assert.match(layout, /<EntryScreen v-else/)
+    const entry = src('components/EntryScreen.vue')
+    assert.match(entry, /auth\.identityError/)
+    assert.match(entry, /auth\.retry/)
   })
 
   it('keeps account, billing and sign-out copy in en and pt', () => {

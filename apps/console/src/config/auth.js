@@ -9,7 +9,10 @@ export const ENROLLMENT_FLOW = 'https://auth.brenon.cloud/if/flow/bankdefi-enrol
 export const LIVE_HOSTNAME = 'console.brenon.cloud'
 export { SITE_HOME }
 
-const FAILURES = new Set(['login_new', 'session'])
+export const PROVIDER_TIMEOUT_SECONDS = 10
+export const PROVIDER_TIMEOUT_MS = PROVIDER_TIMEOUT_SECONDS * 1000
+
+const FAILURES = new Set(['login_new', 'interrupted', 'session'])
 
 export function isLiveOidc(env = import.meta.env || {}, hostname = liveHostname()) {
   if (env.VITE_OIDC_LIVE === '0') return false
@@ -51,6 +54,7 @@ export function oidcSettings() {
     response_type: 'code',
     scope: 'openid profile email all_groups',
     loadUserInfo: true,
+    requestTimeoutInSeconds: PROVIDER_TIMEOUT_SECONDS,
     automaticSilentRenew: false
   }
 }
