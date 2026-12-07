@@ -46,17 +46,35 @@ export async function assertFocused(locator, message) {
   assert.equal(await isFocused(locator), true, message)
 }
 
+// Quando o foco entra num iframe de outro processo, o Chrome informa `body` até o iframe assumir (#68).
+const BODY_LIMIT_MS = 250
+
+/** Só o `body` espera, até o prazo. Foco em qualquer outro elemento é lido na hora. */
+async function readStop({ scope, limit }) {
+  const deadline = performance.now() + limit
+  while (document.activeElement === document.body && performance.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1))
+  }
+  const el = document.activeElement
+  if (el === document.body) return { inside: false, name: 'BODY' }
+  return { inside: Boolean(el?.closest(scope)), name: el?.getAttribute('aria-label') || el?.textContent?.trim() || el?.tagName }
+}
+
 /** Aperta a tecla `times` vezes e diz, a cada parada, se o foco está em `selector`. */
 export async function walk(page, key, times, selector) {
   const stops = []
   for (let i = 0; i < times; i += 1) {
     await page.keyboard.press(key)
-    stops.push(await page.evaluate((scope) => {
-      const el = document.activeElement
-      return { inside: Boolean(el?.closest(scope)), name: el?.getAttribute('aria-label') || el?.textContent?.trim() || el?.tagName }
-    }, selector))
+    stops.push(await page.evaluate(readStop, { scope: selector, limit: BODY_LIMIT_MS }))
   }
   return stops
+}
+
+/** Deixa só o processo do iframe mais lento. Falha se ele não tiver um processo próprio. */
+export async function slowFrame(page, rate) {
+  const [, frame] = page.frames()
+  const client = await page.context().newCDPSession(frame)
+  await client.send('Emulation.setCPUThrottlingRate', { rate })
 }
 
 /** Espera as transições: no meio delas a cor lida ainda é a do estado anterior. */
