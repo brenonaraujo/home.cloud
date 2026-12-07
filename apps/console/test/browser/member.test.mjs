@@ -11,6 +11,7 @@ after(() => app?.stop())
 const ALLOW = [...SIGNED_IN, ...SIGN_OUT, 'discovery', 'authorize']
 const UNAVAILABLE = /House identity is unavailable/
 const SIGNED_OUT = /^https:\/\/(brenon\.cloud\/$|auth\.brenon\.cloud\/.*end-session)/
+const END_SESSION = /^https:\/\/auth\.brenon\.cloud\/.*end-session/
 const shell = (page) => page.locator('#console-main')
 const retry = (page) => page.getByRole('button', { name: 'Try signing in again' })
 const refresh = (page) => page.getByRole('button', { name: 'Sign in again' })
@@ -37,7 +38,8 @@ test('pessoa logada abre, navega, recarrega e sai', () => member({}, async (page
   await shell(page).waitFor()
   assert.equal(net.count('discovery') + net.count('authorize'), 0, 'com sessão, o provedor não é chamado')
   await signOut(page)
-  await page.waitForURL(SIGNED_OUT)
+  await page.waitForURL(END_SESSION)
+  assert.equal(net.count('endSession'), 1)
   assert.equal(net.count('authorize'), 0)
   await page.goto(`${app.origin}/services`, { waitUntil: 'commit' })
   await page.waitForURL('https://auth.brenon.cloud/**/authorize/**')
@@ -139,7 +141,8 @@ test('atualização pendente não leva ao provedor quem já pediu para sair', ()
     net.replies.discovery = () => 'hang'
     await signOut(page)
     release(net.defaults.discovery())
-    await page.waitForURL(SIGNED_OUT)
+    // A consulta da saída não responde: o site abre depois do limite de 10 s.
+    await page.waitForURL(SIGNED_OUT, { timeout: 15_000 })
     assert.equal(net.count('authorize'), 0)
   })
 })

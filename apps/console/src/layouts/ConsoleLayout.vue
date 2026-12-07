@@ -30,7 +30,7 @@
     <!-- Route changes and async results are announced here (WCAG 4.1.3). -->
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcer.message }}</p>
   </div>
-  <EntryScreen v-else :message="t('auth.signingIn')" :return-to="route.fullPath" />
+  <EntryScreen v-else :message="t(auth.leaving ? 'auth.signingOut' : 'auth.signingIn')" :return-to="route.fullPath" />
 </template>
 
 <script setup>
@@ -69,9 +69,8 @@ const onKey = (event) => {
   if (event.key === 'Escape') sidebarOpen.value = false
 }
 
-// Saiu e voltou com a página em cache: não há login em andamento, só o convite para entrar.
 const onShow = (event) => {
-  if (event.persisted && !auth.isAuthenticated) auth.error = 'interrupted'
+  if (event.persisted) auth.restore()
 }
 
 onMounted(() => {
@@ -110,7 +109,8 @@ watch(
 watch(
   () => auth.isAuthenticated,
   (ok, was) => {
-    if (was && !ok) window.location.replace(SITE_HOME)
+    // Na saída quem navega é o logout; na página restaurada fica o convite para entrar.
+    if (was && !ok && !auth.leaving && !auth.loginFailed) window.location.replace(SITE_HOME)
   }
 )
 </script>

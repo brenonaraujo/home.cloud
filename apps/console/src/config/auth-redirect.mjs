@@ -60,15 +60,30 @@ export async function completeAtProvider(manager, ms) {
   return user
 }
 
-export async function signOutAtProvider(manager, hint, home) {
+/** Navega e só termina se a pessoa voltar e o navegador restaurar esta página do cache. */
+export function leavePage(navigate) {
+  return new Promise((resolve, reject) => {
+    window.addEventListener('pageshow', function onShow(event) {
+      if (!event.persisted) return
+      window.removeEventListener('pageshow', onShow)
+      resolve()
+    })
+    navigate(reject)
+  })
+}
+
+/**
+ * Apaga a sessão local e leva a página à saída do provedor. Sem resposta em `ms`,
+ * na consulta ou na página de saída, leva a `home`.
+ */
+export async function signOutAtProvider(manager, hint, home, ms) {
+  const request = { id_token_hint: hint, post_logout_redirect_uri: home }
   try {
-    await manager.signoutRedirect({ id_token_hint: hint, post_logout_redirect_uri: home })
+    await manager.removeUser()
+    // Separado do redirect, para que uma resposta atrasada nunca navegue sozinha.
+    await within(ms, manager.metadataService.getMetadata())
+    await within(ms, leavePage((fail) => manager.signoutRedirect(request).catch(fail)))
   } catch {
-    try {
-      await manager.removeUser()
-    } catch {
-      /* still send them home */
-    }
-    window.location.replace(home)
+    await leavePage(() => window.location.replace(home))
   }
 }
