@@ -67,7 +67,7 @@ const VARIANTS = {
   primary: 'bg-brand-500 text-fg-inverse hover:bg-brand-400 font-semibold',
   secondary: 'border border-line-strong/60 text-fg hover:border-line-strong hover:bg-white/5',
   ghost: 'text-fg-muted hover:bg-white/5 hover:text-fg',
-  danger: 'bg-danger-600 text-white hover:bg-danger-500 font-semibold',
+  danger: 'bg-danger-600 text-white hover:bg-danger-700 font-semibold',
   'danger-ghost': 'text-danger-300 hover:bg-danger-500/10 hover:text-danger-200'
 }
 

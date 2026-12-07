@@ -84,7 +84,7 @@
         </div>
         <router-link
           to="/account"
-          class="flex min-h-[44px] items-center px-3 text-sm text-fg hover:bg-white/5 focus:bg-white/10 focus:outline-none"
+          class="flex min-h-[44px] items-center px-3 text-sm text-fg hover:bg-white/5 focus:bg-white/10"
           role="menuitem"
           tabindex="-1"
           @click="closeMenu()"
@@ -93,7 +93,7 @@
         </router-link>
         <router-link
           to="/billing"
-          class="flex min-h-[44px] items-center px-3 text-sm text-fg hover:bg-white/5 focus:bg-white/10 focus:outline-none"
+          class="flex min-h-[44px] items-center px-3 text-sm text-fg hover:bg-white/5 focus:bg-white/10"
           role="menuitem"
           tabindex="-1"
           @click="closeMenu()"
@@ -103,7 +103,7 @@
         <div class="my-1 border-t border-line" role="none" />
         <button
           type="button"
-          class="flex min-h-[44px] w-full items-center px-3 text-left text-sm text-fg-muted hover:bg-white/5 hover:text-fg focus:bg-white/10 focus:outline-none"
+          class="flex min-h-[44px] w-full items-center px-3 text-left text-sm text-fg-muted hover:bg-white/5 hover:text-fg focus:bg-white/10 focus:text-fg"
           role="menuitem"
           tabindex="-1"
           @click="auth.logout()"

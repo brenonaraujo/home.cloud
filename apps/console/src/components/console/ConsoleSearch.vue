@@ -28,7 +28,7 @@
           type="search"
           autocomplete="off"
           :placeholder="t('console.search.placeholder')"
-          class="h-11 w-full rounded-control border border-line-strong/70 bg-surface-raised py-2 pl-10 pr-16 text-sm text-fg placeholder:text-fg-subtle focus:border-brand-400"
+          class="h-11 w-full rounded-control border border-line-strong bg-surface-raised py-2 pl-10 pr-16 text-sm text-fg placeholder:text-fg-subtle focus:border-brand-400"
           role="combobox"
           aria-autocomplete="list"
           :aria-expanded="open ? 'true' : 'false'"
@@ -65,14 +65,14 @@
             role="option"
             :aria-selected="active === index ? 'true' : 'false'"
             class="flex min-h-[44px] w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-sm"
-            :class="active === index ? 'bg-white/10 text-fg' : 'text-fg-muted hover:bg-white/5'"
+            :class="active === index ? 'bg-white/10 text-fg' : 'text-fg-muted'"
             @mouseenter="active = index"
             @mousedown.prevent
             @click="go('/services/' + app.id)"
           >
             <component :is="iconOf(app.icon)" class="h-4 w-4 shrink-0" :class="iconColor(app.color)" />
             <span class="shrink-0 font-medium">{{ label(app.title) }}</span>
-            <span class="min-w-0 truncate font-mono text-xs text-fg-subtle">{{ host(app.url) }}</span>
+            <span class="min-w-0 truncate font-mono text-xs" :class="active === index ? 'text-fg' : 'text-fg-subtle'">{{ host(app.url) }}</span>
           </div>
         </div>
       </div>
@@ -96,6 +96,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/authStore'
 import { useConsoleStore } from '../../stores/consoleStore'
 import { useConsoleUi } from '../../composables/useConsoleUi'
+import { claimFocus } from '../../composables/useFocusTrap.js'
 import { SearchIcon } from '../icons/Icons.js'
 
 const { t, locale } = useI18n()
@@ -193,16 +194,13 @@ const onDocClick = (event) => {
   }
 }
 
-const onKey = (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault()
-    if (window.matchMedia('(max-width: 639px)').matches) {
-      openSheet()
-      return
-    }
-    open.value = true
-    input.value?.focus()
-  }
+const onKey = async (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
+  event.preventDefault()
+  if (!(await claimFocus())) return
+  if (window.matchMedia('(max-width: 639px)').matches) return openSheet()
+  open.value = true
+  input.value?.focus()
 }
 
 onMounted(() => {

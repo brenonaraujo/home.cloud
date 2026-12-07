@@ -1,16 +1,7 @@
 <template>
-  <div class="min-h-0 lg:flex lg:h-full lg:w-60 lg:min-h-0 lg:shrink-0 lg:flex-col">
-    <transition name="console-drawer">
-      <button
-        v-if="open"
-        type="button"
-        class="fixed inset-0 z-40 bg-black/60 lg:hidden"
-        :aria-label="t('console.nav.closeMenu')"
-        @click="$emit('close')"
-      />
-    </transition>
-
+  <div ref="root" v-bind="dialog" class="min-h-0 lg:flex lg:h-full lg:w-60 lg:min-h-0 lg:shrink-0 lg:flex-col">
     <aside
+      :inert="hidden"
       class="fixed inset-y-0 left-0 z-50 flex h-full min-h-0 w-60 shrink-0 flex-col overflow-hidden border-r border-line bg-surface transition-transform duration-base lg:static lg:h-full lg:translate-x-0"
       :class="open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
     >
@@ -186,21 +177,29 @@
         </div>
       </div>
     </aside>
+    <!-- After the links, so focus starts on them; the ring is drawn inside the screen. -->
+    <transition name="console-drawer">
+      <button
+        v-if="open"
+        type="button"
+        class="fixed inset-0 z-40 bg-black/60 focus-visible:-outline-offset-4 lg:hidden"
+        :aria-label="t('console.nav.closeMenu')"
+        @click="$emit('close')"
+      />
+    </transition>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { HOUSE_STATUS, SITE_HOME } from '../../config/console-paths.mjs'
 import { useAuthStore } from '../../stores/authStore'
 import { useConsoleStore } from '../../stores/consoleStore'
 import { useConsoleUi } from '../../composables/useConsoleUi'
-import {
-  canManageHermes,
-  isHermesSubscriber
-} from '../../config/console-taxonomy.mjs'
+import { useDrawer } from '../../composables/useDrawer.js'
+import { canManageHermes, isHermesSubscriber } from '../../config/console-taxonomy.mjs'
 import LanguageSelector from '../ui/LanguageSelector.vue'
 import BcBadge from '../bc/BcBadge.vue'
 import {
@@ -214,16 +213,17 @@ import {
   StarSolidIcon
 } from '../icons/Icons.js'
 
-defineProps({
-  open: { type: Boolean, default: false }
-})
-defineEmits(['close'])
+const props = defineProps({ open: { type: Boolean, default: false } })
+const emit = defineEmits(['close'])
 
 const { t } = useI18n()
 const route = useRoute()
 const auth = useAuthStore()
 const catalog = useConsoleStore()
 const { label, iconOf, iconColor } = useConsoleUi()
+const root = ref(null)
+const { modal, hidden } = useDrawer(root, () => props.open, () => emit('close'))
+const dialog = computed(() => (modal.value ? { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('console.title') } : {}))
 
 const grouped = computed(() => catalog.groupedFor(auth.groups))
 const applications = computed(() => grouped.value.applications)

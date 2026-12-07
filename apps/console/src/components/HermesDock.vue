@@ -1,6 +1,7 @@
 <template>
   <div
     v-if="showDock"
+    ref="root"
     class="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6"
   >
     <div
@@ -11,7 +12,6 @@
       :aria-hidden="dock.open ? 'false' : 'true'"
       :inert="!dock.open"
       :aria-label="t('console.site.dockTitle')"
-      @keydown.esc.stop.prevent="closeAndReturn"
     >
         <div class="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
           <div class="min-w-0">
@@ -25,7 +25,7 @@
               type="button"
               class="hermes-x"
               :aria-label="t('console.site.dockClose')"
-              @click="closeAndReturn"
+              @click="dock.close()"
             >
               <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
                 <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -76,10 +76,11 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/authStore'
 import { useHermesDockStore } from '../stores/hermesDockStore'
+import { useFocusTrap } from '../composables/useFocusTrap.js'
 import { canManageHermes } from '../config/console-taxonomy.mjs'
 import {
   fetchHermesInstances,
@@ -95,23 +96,17 @@ const auth = useAuthStore()
 const dock = useHermesDockStore()
 const instance = ref(null)
 const panelError = ref('')
+const root = ref(null)
 const fab = ref(null)
 const closeBtn = ref(null)
 
-function closeAndReturn() {
-  dock.close()
-  fab.value?.focus()
-}
-
-// Move focus into the panel when it opens so keyboard users land in it.
-watch(
-  () => dock.open,
-  async (on) => {
-    if (!on) return
-    await nextTick()
-    closeBtn.value?.focus()
-  }
-)
+// Not a BcDialog: the iframe stays mounted while closed and the page stays usable.
+useFocusTrap(root, computed(() => dock.open), {
+  modal: false,
+  initialFocus: closeBtn,
+  fallback: fab,
+  onEscape: () => dock.close()
+})
 
 const canChat = computed(() => Boolean(instance.value?.ready && instance.value?.hostname))
 const showDock = computed(() => !dock.suppressed && (dock.open || canChat.value))
