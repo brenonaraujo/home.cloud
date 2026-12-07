@@ -81,7 +81,7 @@ describe('Hermes dock stays on brenon.cloud', () => {
     assert.equal(api.includes('/api/v1/hermes/chat'), false)
     assert.match(dock, /HermesDockSessions/)
     assert.equal(dock.includes('hermes-mascot'), false)
-    assert.match(dock, /hermes-fab/)
+    assert.match(dock, /<HermesDockFab\b/)
     assert.equal(page.includes('<iframe'), false)
   })
 

@@ -42,6 +42,8 @@ test('menu de sessão: ordem, papéis e alvos de toque', () => withAgent(app, {}
   assert.equal(await menu(page).getAttribute('id'), 'console-session-menu')
   const names = (await items(page).allTextContents()).map((text) => text.trim())
   assert.deepEqual(names, ['Account', 'Billing', 'Sign out'])
+  const targets = await menu(page).locator('a').evaluateAll((all) => all.map((el) => el.getAttribute('href')))
+  assert.deepEqual(targets, ['/account', '/billing'], 'avisos e saúde da casa ficam fora do menu')
   for (const entry of await items(page).all()) {
     assert.equal(await entry.getAttribute('tabindex'), '-1')
     assert.equal((await entry.boundingBox()).height >= 44, true)
@@ -133,6 +135,15 @@ test('o bloco de nome e e-mail só existe com o menu aberto, e o e-mail é só t
   assert.equal(await hasEmail(), false, 'fechado de novo')
 }))
 
+test('clicar no nome ou no e-mail não fecha o menu', () => withAgent(app, {}, async (page) => {
+  await openWith(page, 'Enter')
+  for (const text of ['Test Member', EMAIL]) {
+    await menu(page).getByText(text, { exact: true }).click()
+    await page.waitForTimeout(50)
+    assert.equal(await menu(page).isVisible(), true, text)
+  }
+}))
+
 const withProfile = (profile, width, run) => withPage(app, {
   session: fakeSession({ profile: { sub: 'fake-user', groups: ['plan-free'], ...profile } }),
   network: { allow: SIGNED_IN },
@@ -164,6 +175,7 @@ for (const width of [375, 768, 1280]) {
     const profile = { name: 'A very long member name '.repeat(5).trim(), email: `${'long-address-'.repeat(6)}@example.test` }
     return withProfile(profile, width, async (page) => {
       const box = await trigger(page).boundingBox()
+      assert.equal(box.width >= 44 && box.height >= 44, true, 'o botão não encolhe')
       assert.equal(box.width <= 200 && box.x + box.width <= width, true, `botão com ${box.width}px`)
       await openWith(page, 'Enter')
       const list = await menu(page).boundingBox()
@@ -176,12 +188,13 @@ for (const width of [375, 768, 1280]) {
   test(`a ${width}px, a topbar mostra o que cabe, com alvos de 44px`, () => withAgent(app, { width }, async (page) => {
     const header = page.locator('header').first()
     const wide = width >= 1024
+    assert.equal(await trigger(page).getByText('Test Member', { exact: true }).isVisible(), true, 'nome visível')
     const controls = [
       ['menu lateral', header.locator('button').first(), !wide],
       ['site', header.locator('a[href="https://brenon.cloud/"]'), wide],
       ['plano', header.locator('a[href="/billing"]'), wide],
       ['idioma', header.locator('[aria-controls="console-language-menu"]'), wide],
-      ['avisos', header.getByRole('link', { name: /^Notifications/ }), true],
+      ['avisos', header.locator('a[href="/notifications"]'), true],
       ['sessão', trigger(page), true]
     ]
     for (const [name, locator, visible] of controls) {
