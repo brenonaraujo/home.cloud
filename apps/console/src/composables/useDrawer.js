@@ -18,7 +18,7 @@ export function useDrawer(container, isOpen, close) {
     if (event.matches && isOpen()) close()
   }
 
-  useFocusTrap(container, modal)
+  useFocusTrap(container, modal, { onYield: close })
   onMounted(() => media.addEventListener('change', onChange))
   onBeforeUnmount(() => media.removeEventListener('change', onChange))
 

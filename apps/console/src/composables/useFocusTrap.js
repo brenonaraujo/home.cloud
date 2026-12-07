@@ -36,9 +36,12 @@ function holdsFocus(trap) {
 }
 
 // A non-modal trap leaves the keyboard alone once the pointer moved focus to the page.
+// A widget inside the trap may handle the key first; one behind a modal may not.
 function trapFor(event) {
   const trap = traps[traps.length - 1]
-  return trap && !event.defaultPrevented && (trap.modal || holdsFocus(trap)) ? trap : null
+  if (!trap || !(trap.modal || holdsFocus(trap))) return null
+  const handled = event.defaultPrevented && (!trap.modal || event.composedPath().includes(trap.container.value))
+  return handled ? null : trap
 }
 
 // Roving items (tabindex -1) can sit past the last Tab stop, so position counts too.
@@ -87,17 +90,33 @@ function leave(trap) {
 }
 
 /**
+ * Asked by page shortcuts before they move focus. A modal with `onYield` closes
+ * without taking focus back; any other modal keeps it, and the answer is false.
+ */
+export async function claimFocus() {
+  const modals = traps.filter((trap) => trap.modal)
+  if (modals.some((trap) => !trap.onYield)) return false
+  for (const trap of modals) {
+    trap.yielded = true
+    trap.onYield()
+  }
+  await nextTick()
+  return true
+}
+
+/**
  * Keeps Tab inside `container` while `active` is true, closes on Escape and
  * hands focus back to whatever opened it (WCAG 2.1.2 / 2.4.3), or to
  * `fallback` when the opener is gone. `modal: false` still holds the keyboard
  * but lets the pointer take focus to the page behind.
  */
-export function useFocusTrap(container, active, { onEscape, initialFocus, fallback, modal = true } = {}) {
-  const trap = { container, onEscape, modal }
+export function useFocusTrap(container, active, { onEscape, onYield, initialFocus, fallback, modal = true } = {}) {
+  const trap = { container, onEscape, onYield, modal, yielded: false }
   let opener = null
 
   async function open() {
     opener = clicked || document.activeElement
+    trap.yielded = false
     enter(trap)
     await nextTick()
     const target = initialFocus?.value || focusableIn(container.value)[0] || container.value
@@ -105,7 +124,7 @@ export function useFocusTrap(container, active, { onEscape, initialFocus, fallba
   }
 
   async function close() {
-    const ours = holdsFocus(trap)
+    const ours = !trap.yielded && (modal || holdsFocus(trap))
     const returnTo = opener
     opener = null
     leave(trap)

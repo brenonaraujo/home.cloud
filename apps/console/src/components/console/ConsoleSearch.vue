@@ -96,6 +96,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/authStore'
 import { useConsoleStore } from '../../stores/consoleStore'
 import { useConsoleUi } from '../../composables/useConsoleUi'
+import { claimFocus } from '../../composables/useFocusTrap.js'
 import { SearchIcon } from '../icons/Icons.js'
 
 const { t, locale } = useI18n()
@@ -193,16 +194,13 @@ const onDocClick = (event) => {
   }
 }
 
-const onKey = (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault()
-    if (window.matchMedia('(max-width: 639px)').matches) {
-      openSheet()
-      return
-    }
-    open.value = true
-    input.value?.focus()
-  }
+const onKey = async (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
+  event.preventDefault()
+  if (!(await claimFocus())) return
+  if (window.matchMedia('(max-width: 639px)').matches) return openSheet()
+  open.value = true
+  input.value?.focus()
 }
 
 onMounted(() => {
