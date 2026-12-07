@@ -1,5 +1,5 @@
 <template>
-  <component :is="tag" class="flex flex-col rounded-card border border-line bg-surface-raised" :class="tone === 'danger' ? 'border-danger-500/40' : ''">
+  <component :is="tag" class="flex flex-col rounded-card border bg-surface-raised" :class="tone === 'danger' ? 'border-danger-500/40' : 'border-line'">
     <header
       v-if="title || $slots.header || $slots.action"
       class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
