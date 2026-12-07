@@ -49,15 +49,19 @@ export async function assertFocused(locator, message) {
 // Quando o foco entra num iframe de outro processo, o Chrome informa `body` até o iframe assumir (#68).
 const BODY_LIMIT_MS = 250
 
-/** Só o `body` espera, até o prazo. Foco em qualquer outro elemento é lido na hora. */
+/** Passar pelo `body` só vale a caminho de um iframe do escopo. Qualquer outro foco é lido na hora. */
 async function readStop({ scope, limit }) {
+  const viaBody = document.activeElement === document.body
   const deadline = performance.now() + limit
   while (document.activeElement === document.body && performance.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 1))
   }
   const el = document.activeElement
   if (el === document.body) return { inside: false, name: 'BODY' }
-  return { inside: Boolean(el?.closest(scope)), name: el?.getAttribute('aria-label') || el?.textContent?.trim() || el?.tagName }
+  const inside = Boolean(el?.closest(scope))
+  const name = el?.getAttribute('aria-label') || el?.textContent?.trim() || el?.tagName
+  if (viaBody && !(inside && el.tagName === 'IFRAME')) return { inside: false, name: `BODY, depois ${name}` }
+  return { inside, name }
 }
 
 /** Aperta a tecla `times` vezes e diz, a cada parada, se o foco está em `selector`. */
