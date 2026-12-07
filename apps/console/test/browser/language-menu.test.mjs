@@ -107,6 +107,8 @@ for (const width of [1024, 1280]) {
 async function openDrawer(page) {
   await button(page, 'Open menu').click()
   await assertFocused(page.locator('aside a').first())
+  // O foco chega antes do fim da transição: sem esperar, a medida sai com a gaveta ainda fora da tela.
+  await page.waitForFunction(() => document.querySelector('aside').getBoundingClientRect().x === 0)
 }
 
 async function choosePortuguese(page) {
