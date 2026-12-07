@@ -21,6 +21,7 @@ const auth = useAuthStore()
 const retried = ref(false)
 
 const text = computed(() => {
+  if (auth.leaving) return t('auth.signingOut')
   if (auth.loginFailed) return auth.error === 'interrupted' ? t('auth.notCompleted') : t('auth.identityError')
   return (!retried.value && props.message) || t('auth.signingIn')
 })

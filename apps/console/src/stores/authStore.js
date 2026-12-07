@@ -15,6 +15,7 @@ import { profileGroups, profileName } from '../config/auth-profile.mjs'
 import { completeAtProvider, leavePage, redirectToProvider, signOutAtProvider } from '../config/auth-redirect.mjs'
 import { PATHS } from '../config/console-paths.mjs'
 import { safeReturnTo } from '../config/return-to.mjs'
+import { beginSignOut, endSignOut, SessionStore, signOutInterrupted } from '../config/sign-out-mark.mjs'
 import { useEntitlementStore } from './entitlementStore'
 
 let manager
@@ -22,7 +23,7 @@ let attempt = null
 let destination = PATHS.overview
 
 function getManager() {
-  if (!manager) manager = new UserManager(oidcSettings())
+  if (!manager) manager = new UserManager({ ...oidcSettings(), userStore: new SessionStore() })
   return manager
 }
 
@@ -58,9 +59,17 @@ export const useAuthStore = defineStore('auth', () => {
     ready.value = true
   }
 
+  function resumeSignOut() {
+    if (!leaving.value && !signOutInterrupted()) return false
+    ready.value = true
+    logout()
+    return true
+  }
+
   async function hydrate() {
     error.value = null
     if (!isLiveOidc()) return enterPreview()
+    if (resumeSignOut()) return
     try {
       user.value = await storedUser()
     } catch {
@@ -71,7 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  /** Página restaurada do cache: a memória pode ser de antes de a sessão acabar ou mudar de pessoa. */
+  /** Página restaurada do cache ou saída em outra aba: a memória pode não ser mais a da sessão guardada. */
   async function restore() {
     if (leaving.value || !isLiveOidc()) return
     const current = await storedUser().catch(() => null)
@@ -91,6 +100,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(returnTo = PATHS.overview) {
     if (!isLiveOidc()) return enterPreview()
     if (attempt || leaving.value) return
+    endSignOut()
     destination = safeReturnTo(returnTo)
     const { signal } = (attempt = new AbortController())
     error.value = null
@@ -130,6 +140,7 @@ export const useAuthStore = defineStore('auth', () => {
       enterPreview()
       return PATHS.overview
     }
+    if (leaving.value) throw new Error('interrupted')
     try {
       user.value = await completeAtProvider(getManager(), PROVIDER_TIMEOUT_MS)
     } catch {
@@ -146,11 +157,15 @@ export const useAuthStore = defineStore('auth', () => {
     const home = postLogoutRedirectUri()
     const hint = user.value?.id_token
     attempt?.abort()
+    // Uma ida ao pagamento ou ao provedor ainda abrindo tomaria o lugar da saída.
+    if (isAuthenticated.value) window.stop()
+    if (isLiveOidc()) beginSignOut()
     user.value = null
     error.value = null
     clearEntitlement()
     if (isLiveOidc()) await signOutAtProvider(getManager(), hint, home, PROVIDER_TIMEOUT_MS)
     else await leavePage(() => window.location.replace(home))
+    endSignOut()
     leaving.value = false
     error.value = identityFailureKind('interrupted')
   }

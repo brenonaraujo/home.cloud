@@ -1,5 +1,6 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { oidcSettings } from './auth.js'
+import { endSignOut, signOutSent } from './sign-out-mark.mjs'
 
 function within(ms, promise) {
   let timer
@@ -78,12 +79,22 @@ export function leavePage(navigate) {
  */
 export async function signOutAtProvider(manager, hint, home, ms) {
   const request = { id_token_hint: hint, post_logout_redirect_uri: home }
+  let overtaken = false
+  const onUnload = () => { overtaken = true }
+  window.addEventListener('beforeunload', onUnload)
   try {
     await manager.removeUser()
     // Separado do redirect, para que uma resposta atrasada nunca navegue sozinha.
     await within(ms, manager.metadataService.getMetadata())
+    window.removeEventListener('beforeunload', onUnload)
+    overtaken = false
+    signOutSent()
     await within(ms, leavePage((fail) => manager.signoutRedirect(request).catch(fail)))
   } catch {
+    window.removeEventListener('beforeunload', onUnload)
+    // Recarregar derruba a consulta: a marca fica para a carga nova retomar a saída.
+    if (overtaken) await new Promise((resolve) => setTimeout(resolve, 1000))
+    endSignOut()
     await leavePage(() => window.location.replace(home))
   }
 }

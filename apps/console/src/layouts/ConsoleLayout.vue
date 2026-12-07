@@ -30,7 +30,7 @@
     <!-- Route changes and async results are announced here (WCAG 4.1.3). -->
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcer.message }}</p>
   </div>
-  <EntryScreen v-else :message="t(auth.leaving ? 'auth.signingOut' : 'auth.signingIn')" :return-to="route.fullPath" />
+  <EntryScreen v-else :message="t('auth.signingIn')" :return-to="route.fullPath" />
 </template>
 
 <script setup>
@@ -38,6 +38,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { SITE_HOME } from '../config/console-paths.mjs'
+import { SIGN_OUT_KEY } from '../config/sign-out-mark.mjs'
 import { useAuthStore } from '../stores/authStore'
 import { useConsoleStore } from '../stores/consoleStore'
 import { useEntitlementStore } from '../stores/entitlementStore'
@@ -72,15 +73,20 @@ const onKey = (event) => {
 const onShow = (event) => {
   if (event.persisted) auth.restore()
 }
+const onStorage = (event) => {
+  if (event.key === SIGN_OUT_KEY) auth.restore()
+}
 
 onMounted(() => {
   if (auth.isAuthenticated) catalog.load()
   window.addEventListener('keydown', onKey)
   window.addEventListener('pageshow', onShow)
+  window.addEventListener('storage', onStorage)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('pageshow', onShow)
+  window.removeEventListener('storage', onStorage)
 })
 
 watch(
