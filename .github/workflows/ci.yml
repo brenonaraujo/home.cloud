@@ -30,6 +30,8 @@ jobs:
 
   console:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: apps/console
@@ -43,6 +45,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Chrome já vem no runner; sem ele o teste falha, não pula.
+      - run: npm run test:browser
 
   # Image job after unit/build. Independent of `contracts`.
   spa-nginx:

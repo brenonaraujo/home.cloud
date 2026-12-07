@@ -1,0 +1,69 @@
+// Build de produção com login ativo, Chrome instalado e rede toda mockada.
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+import { build, preview } from 'vite'
+import { mockNetwork } from './network.mjs'
+
+const root = fileURLToPath(new URL('../..', import.meta.url))
+
+// *.localhost é contexto seguro (o PKCE precisa) e não cai no filtro de host local do analytics.
+const HOST = 'console.localhost'
+const ISOLATED = `MAP ${HOST} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`
+
+async function buildApp(live) {
+  const outDir = await mkdtemp(join(tmpdir(), 'console-browser-'))
+  process.env.VITE_OIDC_LIVE = live ? '1' : '0'
+  process.env.VITE_ANALYTICS_URL = 'https://analytics.test'
+  process.env.VITE_ANALYTICS_WEBSITE_ID = 'test-site'
+  await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } })
+  return outDir
+}
+
+export async function startApp({ live = true } = {}) {
+  const outDir = await buildApp(live)
+  const server = await preview({ root, logLevel: 'error', build: { outDir }, preview: { host: '127.0.0.1', port: 4190 } })
+  const origin = `http://${HOST}:${server.httpServer.address().port}`
+  async function stop(browser) {
+    await browser?.close()
+    server.httpServer.closeAllConnections()
+    await new Promise((resolve) => server.httpServer.close(resolve))
+    await rm(outDir, { recursive: true, force: true })
+  }
+  try {
+    const browser = await chromium.launch({ channel: 'chrome', args: [`--host-resolver-rules=${ISOLATED}`] })
+    return { origin, browser, stop: () => stop(browser) }
+  } catch (err) {
+    await stop()
+    throw err
+  }
+}
+
+/** Abre uma página isolada, roda o caso e falha se a rede saiu do previsto. */
+export async function withPage(app, options, run) {
+  const { network = {}, session = null, ...contextOptions } = options
+  const context = await app.browser.newContext({
+    locale: 'en-US', viewport: { width: 375, height: 812 }, serviceWorkers: 'block', ...contextOptions
+  })
+  const net = await mockNetwork(context, app.origin, network)
+  const logs = []
+  if (session) await context.addInitScript(seedSession, { origin: app.origin, ...session })
+  const page = await context.newPage()
+  page.on('console', (message) => logs.push(message.text()))
+  page.on('pageerror', (err) => logs.push(`pageerror: ${err.message}`))
+  page.setDefaultTimeout(5000)
+  try {
+    await run(page, net, logs)
+    assert.deepEqual(net.unexpected, [], 'requisição não prevista')
+    assert.deepEqual(logs.filter((line) => line.startsWith('pageerror')), [])
+  } finally {
+    await context.close()
+  }
+}
+
+function seedSession({ origin, key, value }) {
+  if (location.origin === origin) sessionStorage.setItem(key, value)
+}

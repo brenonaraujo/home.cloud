@@ -19,6 +19,10 @@ npm run dev
 npm run build && npm run preview
 ```
 
+### Testes de navegador
+
+`npm run test:browser` gera o próprio build de produção com o login ativo e abre no Google Chrome instalado na máquina (`playwright-core` não baixa navegador; sem Chrome, falha). O servidor fica em `127.0.0.1`, a sessão é falsa e toda a rede externa é mockada: uma requisição não prevista falha o teste. Roda no `ci.yml`, separado de `npm test`.
+
 Voltar ao site da empresa: https://brenon.cloud/ (link absoluto). Bookmarks `/console/...` no site **não** redirecionam neste recorte (issue #8).
 
 ## Fora deste recorte

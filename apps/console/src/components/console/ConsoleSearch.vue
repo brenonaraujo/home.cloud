@@ -3,6 +3,7 @@
     <!-- Phones: an icon button opens the field as a sheet over the topbar. -->
     <button
       v-if="!sheet"
+      ref="trigger"
       type="button"
       class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-control text-fg-muted hover:bg-white/5 hover:text-fg sm:hidden"
       :aria-label="t('console.search.open')"
@@ -79,7 +80,7 @@
         v-if="sheet"
         type="button"
         class="inline-flex min-h-[44px] shrink-0 items-center rounded-control px-3 text-sm text-fg-muted hover:bg-white/5 hover:text-fg"
-        @click="closeSheet"
+        @click="cancelSheet"
       >
         {{ t('console.search.cancel') }}
       </button>
@@ -109,6 +110,7 @@ const sheet = ref(false)
 const active = ref(0)
 const root = ref(null)
 const input = ref(null)
+const trigger = ref(null)
 
 const modifier = computed(() =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+'
@@ -140,6 +142,12 @@ function closeSheet() {
   close()
 }
 
+async function cancelSheet() {
+  closeSheet()
+  await nextTick()
+  trigger.value?.focus()
+}
+
 const go = (to) => {
   closeSheet()
   query.value = ''
@@ -155,11 +163,11 @@ const onInput = () => {
 const onEscape = () => {
   if (open.value) {
     close()
-    if (sheet.value && !q.value) closeSheet()
+    if (sheet.value && !q.value) cancelSheet()
     return
   }
   if (query.value) query.value = ''
-  else if (sheet.value) closeSheet()
+  else if (sheet.value) cancelSheet()
 }
 
 const goActive = () => {
@@ -177,8 +185,9 @@ const move = (delta) => {
   active.value = (next + hits.value.length) % hits.value.length
 }
 
+// The clicked button may already be gone (v-if); the event path still has the root.
 const onDocClick = (event) => {
-  if (!root.value?.contains(event.target)) {
+  if (!event.composedPath().includes(root.value)) {
     close()
     sheet.value = false
   }
