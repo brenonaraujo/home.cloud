@@ -64,6 +64,9 @@ export async function withPage(app, options, run) {
   }
 }
 
+// Uma vez por aba: recarregar depois de sair não pode devolver a sessão.
 function seedSession({ origin, key, value }) {
-  if (location.origin === origin) sessionStorage.setItem(key, value)
+  if (location.origin !== origin || sessionStorage.getItem('test-seeded')) return
+  sessionStorage.setItem('test-seeded', '1')
+  sessionStorage.setItem(key, value)
 }

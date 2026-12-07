@@ -9,16 +9,16 @@ import {
   oidcSettings,
   postLogoutRedirectUri,
   PREVIEW_USER,
-  PROVIDER_TIMEOUT_SECONDS
+  PROVIDER_TIMEOUT_MS
 } from '../config/auth.js'
 import { profileGroups, profileName } from '../config/auth-profile.mjs'
-import { redirectToProvider, signOutAtProvider } from '../config/auth-redirect.mjs'
+import { completeAtProvider, redirectToProvider, signOutAtProvider } from '../config/auth-redirect.mjs'
 import { PATHS } from '../config/console-paths.mjs'
 import { safeReturnTo } from '../config/return-to.mjs'
 import { useEntitlementStore } from './entitlementStore'
 
 let manager
-let loginStarted = false
+let attempt = null
 let destination = PATHS.overview
 
 function getManager() {
@@ -68,22 +68,23 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(returnTo = PATHS.overview) {
     if (!isLiveOidc()) return enterPreview()
-    if (loginStarted) return
+    if (attempt) return
     destination = safeReturnTo(returnTo)
-    loginStarted = true
+    const { signal } = (attempt = new AbortController())
     error.value = null
     try {
-      await redirectToProvider(getManager(), destination, PROVIDER_TIMEOUT_SECONDS * 1000)
+      await redirectToProvider(getManager(), destination, PROVIDER_TIMEOUT_MS, signal)
       error.value = identityFailureKind('interrupted')
     } catch {
+      if (signal.aborted) return
       error.value = identityFailureKind('login_new')
       throw new Error('login_new')
     } finally {
-      loginStarted = false
+      attempt = null
     }
   }
 
-  const retryLogin = () => login(destination)
+  const retryLogin = (returnTo) => login(returnTo || destination)
 
   /**
    * Re-run the OIDC round trip so a new plan/staff group lands on this
@@ -107,7 +108,7 @@ export const useAuthStore = defineStore('auth', () => {
       return PATHS.overview
     }
     try {
-      user.value = await getManager().signinRedirectCallback()
+      user.value = await completeAtProvider(getManager(), PROVIDER_TIMEOUT_MS)
     } catch {
       if (!isAuthenticated.value) error.value = identityFailureKind('interrupted')
       throw new Error('interrupted')
@@ -118,13 +119,11 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout() {
     const home = postLogoutRedirectUri()
     const hint = user.value?.id_token
+    attempt?.abort()
     user.value = null
     error.value = null
     clearEntitlement()
-    if (!isLiveOidc()) {
-      window.location.replace(home)
-      return
-    }
+    if (!isLiveOidc()) return window.location.replace(home)
     await signOutAtProvider(getManager(), hint, home)
   }
 

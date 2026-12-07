@@ -6,10 +6,12 @@
       :subtitle="t('console.account.subtitle')"
     />
 
+    <BcAlert v-if="refreshFailed" class="mt-6" tone="warning">{{ t('auth.identityError') }}</BcAlert>
+
     <BcAlert v-if="staleSession" class="mt-6" tone="info" :title="t('console.billing.staleTitle')">
       {{ t('console.billing.staleBody') }}
       <template #actions>
-        <BcButton size="sm" @click="auth.refreshSession(route.fullPath)">{{ t('console.billing.refreshSession') }}</BcButton>
+        <BcButton size="sm" :loading="refreshing" @click="refreshSession">{{ t('console.billing.refreshSession') }}</BcButton>
       </template>
     </BcAlert>
 
@@ -26,7 +28,7 @@
       <p v-else class="text-sm text-fg-muted">{{ t('console.account.noGroups') }}</p>
 
       <div class="mt-6">
-        <BcButton size="sm" @click="auth.refreshSession(route.fullPath)">
+        <BcButton size="sm" :loading="refreshing" @click="refreshSession">
           <template #icon><RefreshIcon class="h-4 w-4" /></template>
           {{ t('console.account.refreshSession') }}
         </BcButton>
@@ -59,7 +61,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '../../stores/authStore'
@@ -75,6 +77,21 @@ const route = useRoute()
 const auth = useAuthStore()
 const entitlement = useEntitlementStore()
 const { label: planLabel } = usePlan()
+
+const refreshing = ref(false)
+const refreshFailed = ref(false)
+
+async function refreshSession() {
+  refreshing.value = true
+  refreshFailed.value = false
+  try {
+    await auth.refreshSession(route.fullPath)
+  } catch {
+    refreshFailed.value = true
+  } finally {
+    refreshing.value = false
+  }
+}
 
 const staff = computed(() => isStaff(auth.groups))
 const access = computed(() => accessKeys(auth.groups))

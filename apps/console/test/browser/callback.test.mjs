@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startApp, withPage } from './harness.mjs'
-import { CALLBACK, ENTRY, fakeSession, json, returnToOf, SIGNED_IN } from './network.mjs'
+import { CALLBACK, callbackUrl, ENTRY, fakeSession, goToProvider, json, returnToOf, SIGNED_IN } from './network.mjs'
 
 let app
 before(async () => { app = await startApp() })
@@ -10,16 +10,6 @@ after(() => app?.stop())
 const NOT_COMPLETED = 'Sign-in was not completed.'
 const SECRET = 'raw-provider-text'
 const retry = (page) => page.getByRole('button', { name: 'Try signing in again' })
-
-async function goToProvider(page, path) {
-  await page.goto(`${app.origin}${path}`, { waitUntil: 'commit' })
-  await page.waitForURL('https://auth.brenon.cloud/**')
-}
-
-function callbackUrl(net, params = { code: 'fake-code' }) {
-  const sent = net.authorizeUrls.at(-1).searchParams
-  return `${sent.get('redirect_uri')}?${new URLSearchParams({ ...params, state: sent.get('state') })}`
-}
 
 async function assertFailedAtRoot(page, net, logs) {
   await page.getByText(NOT_COMPLETED).waitFor()
@@ -34,7 +24,7 @@ async function assertFailedAtRoot(page, net, logs) {
 
 test('ida e volta completa: abre o destino com query e hash', () =>
   withPage(app, { network: { allow: [...ENTRY, ...CALLBACK, ...SIGNED_IN] } }, async (page, net) => {
-    await goToProvider(page, '/services?x=1#y')
+    await goToProvider(page, `${app.origin}/services?x=1#y`)
     assert.deepEqual(net.calls, ['discovery', 'authorize'], 'antes da sessão, só o provedor')
     await page.goto(callbackUrl(net))
     await page.locator('#console-main').waitFor()
@@ -45,7 +35,7 @@ test('ida e volta completa: abre o destino com query e hash', () =>
 
 test('destino recusado guardado na ida vira / na volta', () =>
   withPage(app, { network: { allow: [...ENTRY, ...CALLBACK, ...SIGNED_IN] } }, async (page, net) => {
-    await goToProvider(page, '/services')
+    await goToProvider(page, `${app.origin}/services`)
     await page.addInitScript(() => {
       for (const key of Object.keys(localStorage).filter((k) => k.startsWith('oidc.'))) {
         const state = JSON.parse(localStorage.getItem(key))
@@ -63,12 +53,12 @@ const FAILURES = {
     await page.goto(`${app.origin}/auth/callback?code=fake-code&state=unknown&error_description=${SECRET}#${SECRET}`)
   },
   'provedor devolve erro': async (page, net) => {
-    await goToProvider(page, '/services')
+    await goToProvider(page, `${app.origin}/services`)
     await page.goto(callbackUrl(net, { error: 'access_denied', error_description: SECRET }))
   },
   'troca do código falha': async (page, net) => {
     net.replies.token = () => json({ error: 'invalid_grant', error_description: SECRET }, 400)
-    await goToProvider(page, '/services')
+    await goToProvider(page, `${app.origin}/services`)
     await page.goto(callbackUrl(net))
   }
 }

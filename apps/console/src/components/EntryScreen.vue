@@ -12,7 +12,8 @@ import BcSplash from './bc/BcSplash.vue'
 import { useAuthStore } from '../stores/authStore'
 
 const props = defineProps({
-  message: { type: String, default: '' }
+  message: { type: String, default: '' },
+  returnTo: { type: String, default: '' }
 })
 
 const { t } = useI18n()
@@ -26,6 +27,6 @@ const text = computed(() => {
 
 function retry() {
   retried.value = true
-  auth.retryLogin().catch(() => {})
+  auth.retryLogin(props.returnTo).catch(() => {})
 }
 </script>

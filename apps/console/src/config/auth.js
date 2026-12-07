@@ -10,6 +10,7 @@ export const LIVE_HOSTNAME = 'console.brenon.cloud'
 export { SITE_HOME }
 
 export const PROVIDER_TIMEOUT_SECONDS = 10
+export const PROVIDER_TIMEOUT_MS = PROVIDER_TIMEOUT_SECONDS * 1000
 
 const FAILURES = new Set(['login_new', 'interrupted', 'session'])
 

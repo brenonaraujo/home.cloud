@@ -2,16 +2,18 @@ const ISSUER = 'https://auth.brenon.cloud/application/o/console/'
 const AUTHORIZE = 'https://auth.brenon.cloud/application/o/authorize/'
 const TOKEN = 'https://auth.brenon.cloud/application/o/token/'
 const USERINFO = 'https://auth.brenon.cloud/application/o/userinfo/'
+const END_SESSION = 'https://auth.brenon.cloud/application/o/console/end-session/'
 const CONTROL = 'https://control.brenon.cloud/api/v1'
 
 const PROFILE = { sub: 'fake-user', name: 'Test Member', email: 'member@example.test', groups: ['plan-free'] }
 const inOneHour = () => Math.floor(Date.now() / 1000) + 3600
 
-const DISCOVERY = {
+export const DISCOVERY = {
   issuer: ISSUER,
   authorization_endpoint: AUTHORIZE,
   token_endpoint: TOKEN,
   userinfo_endpoint: USERINFO,
+  end_session_endpoint: END_SESSION,
   jwks_uri: `${ISSUER}jwks/`
 }
 
@@ -29,7 +31,7 @@ function fakeIdToken() {
 }
 
 /** Sessão falsa no formato que o oidc-client-ts guarda no sessionStorage. */
-export function fakeSession() {
+export function fakeSession(over = {}) {
   return {
     key: `oidc.user:${ISSUER}:console`,
     value: JSON.stringify({
@@ -38,7 +40,8 @@ export function fakeSession() {
       token_type: 'Bearer',
       scope: 'openid',
       profile: PROFILE,
-      expires_at: inOneHour()
+      expires_at: inOneHour(),
+      ...over
     })
   }
 }
@@ -46,19 +49,23 @@ export function fakeSession() {
 // Cada resposta é um objeto do Playwright, 'abort' ou 'hang' (nunca responde).
 const DEFAULTS = {
   discovery: () => json(DISCOVERY),
-  authorize: () => ({ contentType: 'text/html', body: '<title>provider</title><h1>provider</h1>' }),
+  authorize: () => ({ contentType: 'text/html', body: '<h1>provider</h1>' }),
+  endSession: () => ({ contentType: 'text/html', body: '<h1>signed out</h1>' }),
+  site: () => ({ contentType: 'text/html', body: '<h1>site</h1>' }),
   token: () => json({ access_token: 'fake-access', id_token: fakeIdToken(), token_type: 'Bearer', expires_in: 3600 }),
   userinfo: () => json(PROFILE),
   catalog: () => json({ services: [] }),
   billing: () => json({ plan: '', status: '', customerId: '' }),
   hermes: () => json({ instances: [] }),
-  analytics: () => ({ contentType: 'text/javascript', body: 'window.umami = { track() {} }' })
+  analytics: () => ({ contentType: 'text/javascript', body: 'window.umami = { track: (fn) => console.log("visit " + fn({}).url) }' })
 }
 
 const URLS = {
   [`${ISSUER}.well-known/openid-configuration`]: 'discovery',
   [AUTHORIZE]: 'authorize',
   [TOKEN]: 'token',
+  [END_SESSION]: 'endSession',
+  'https://brenon.cloud/': 'site',
   [USERINFO]: 'userinfo',
   [`${CONTROL}/catalog`]: 'catalog',
   [`${CONTROL}/billing/me`]: 'billing',
@@ -68,16 +75,20 @@ const URLS = {
 
 export const ENTRY = ['discovery', 'authorize']
 export const CALLBACK = ['discovery', 'token', 'userinfo']
+export const SIGN_OUT = ['endSession', 'site']
 export const SIGNED_IN = ['catalog', 'billing', 'hermes', 'analytics']
 
-/** `allow` lista as chamadas externas previstas; qualquer outra entra em `unexpected`. */
-export async function mockNetwork(context, origin, { allow = [], ...overrides }) {
+/**
+ * `allow` lista as chamadas externas previstas; qualquer outra entra em `unexpected`.
+ * `local` é um servidor do próprio teste em 127.0.0.1, que passa direto.
+ */
+export async function mockNetwork(context, origin, { allow = [], local = '', ...overrides }) {
   const net = { allow, defaults: DEFAULTS, replies: { ...DEFAULTS, ...overrides }, calls: [], unexpected: [], authorizeUrls: [] }
   net.count = (name) => net.calls.filter((call) => call === name).length
   await context.route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
-    if (url.origin === origin) return route.continue()
+    if (url.origin === origin || (local && url.href === local)) return route.continue()
     const name = URLS[`${url.origin}${url.pathname}`]
     if (!net.allow.includes(name)) {
       net.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`)
@@ -99,4 +110,15 @@ export async function returnToOf(page, net) {
   const { origins } = await page.context().storageState()
   const stored = origins.flatMap((o) => o.localStorage).find((item) => item.name === key)
   return JSON.parse(stored.value).data.returnTo
+}
+
+export async function goToProvider(page, url) {
+  await page.goto(url, { waitUntil: 'commit' })
+  await page.waitForURL('https://auth.brenon.cloud/**')
+}
+
+/** Volta do provedor para o login mais recente. */
+export function callbackUrl(net, params = { code: 'fake-code' }) {
+  const sent = net.authorizeUrls.at(-1).searchParams
+  return `${sent.get('redirect_uri')}?${new URLSearchParams({ ...params, state: sent.get('state') })}`
 }

@@ -30,7 +30,7 @@
     <!-- Route changes and async results are announced here (WCAG 4.1.3). -->
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcer.message }}</p>
   </div>
-  <BcSplash v-else :message="auth.error ? t('auth.identityError') : t('auth.signingIn')" :error="Boolean(auth.error)" />
+  <EntryScreen v-else :message="t('auth.signingIn')" :return-to="route.fullPath" />
 </template>
 
 <script setup>
@@ -47,7 +47,7 @@ import ConsoleSidebar from '../components/console/ConsoleSidebar.vue'
 import ConsoleTopbar from '../components/console/ConsoleTopbar.vue'
 import ConsoleBanner from '../components/console/ConsoleBanner.vue'
 import HermesDock from '../components/HermesDock.vue'
-import BcSplash from '../components/bc/BcSplash.vue'
+import EntryScreen from '../components/EntryScreen.vue'
 import { useHermesDockStore } from '../stores/hermesDockStore'
 import { useAnnouncer } from '../composables/useAnnouncer.js'
 
@@ -69,11 +69,20 @@ const onKey = (event) => {
   if (event.key === 'Escape') sidebarOpen.value = false
 }
 
+// Saiu e voltou com a página em cache: não há login em andamento, só o convite para entrar.
+const onShow = (event) => {
+  if (event.persisted && !auth.isAuthenticated) auth.error = 'interrupted'
+}
+
 onMounted(() => {
   if (auth.isAuthenticated) catalog.load()
   window.addEventListener('keydown', onKey)
+  window.addEventListener('pageshow', onShow)
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('pageshow', onShow)
+})
 
 watch(
   () => [auth.ready, auth.email, auth.idToken],
