@@ -73,7 +73,8 @@ export const useAuthStore = defineStore('auth', () => {
     const { signal } = (attempt = new AbortController())
     error.value = null
     try {
-      await redirectToProvider(getManager(), destination, PROVIDER_TIMEOUT_MS, signal)
+      const options = { signal, hasSession: isAuthenticated.value }
+      await redirectToProvider(getManager(), destination, PROVIDER_TIMEOUT_MS, options)
       error.value = identityFailureKind('interrupted')
     } catch {
       if (signal.aborted) return

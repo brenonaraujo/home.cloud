@@ -14,8 +14,10 @@ function within(ms, promise) {
  * termina. Rejeita se o provedor não responder em `ms` ou se `signal` abortar;
  * resolve se a pessoa voltar e o navegador restaurar esta página do cache.
  * Se outra navegação começar antes, ela ganha: aqui nada navega nem a interrompe.
+ * Com sessão (`hasSession`), o limite só avisa: parar a página cancelaria as chamadas
+ * à API em andamento, e a ida que a pessoa pediu ainda pode abrir atrasada.
  */
-export async function redirectToProvider(manager, returnTo, ms, signal) {
+export async function redirectToProvider(manager, returnTo, ms, { signal, hasSession }) {
   const listeners = new AbortController()
   const on = (target, type, fn) => target.addEventListener(type, fn, { signal: listeners.signal })
   let redirecting = false
@@ -37,7 +39,7 @@ export async function redirectToProvider(manager, returnTo, ms, signal) {
       manager.signinRedirect({ state: { returnTo } }).catch(reject)
     })
     await Promise.race([within(ms, restored), cancelled]).catch((err) => {
-      if (!overtaken && !signal.aborted) window.stop()
+      if (!hasSession && !overtaken && !signal.aborted) window.stop()
       throw err
     })
   } finally {

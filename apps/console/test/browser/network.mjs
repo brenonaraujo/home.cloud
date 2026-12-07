@@ -57,6 +57,8 @@ const DEFAULTS = {
   catalog: () => json({ services: [] }),
   billing: () => json({ plan: '', status: '', customerId: '' }),
   hermes: () => json({ instances: [] }),
+  checkout: () => json({ url: 'https://pay.example.test/' }),
+  payment: () => ({ contentType: 'text/html', body: '<h1>payment</h1>' }),
   analytics: () => ({ contentType: 'text/javascript', body: 'window.umami = { track: (fn) => console.log("visit " + fn({}).url) }' })
 }
 
@@ -70,6 +72,8 @@ const URLS = {
   [`${CONTROL}/catalog`]: 'catalog',
   [`${CONTROL}/billing/me`]: 'billing',
   [`${CONTROL}/hermes/instances`]: 'hermes',
+  [`${CONTROL}/billing/checkout`]: 'checkout',
+  'https://pay.example.test/': 'payment',
   'https://analytics.test/script.js': 'analytics'
 }
 
