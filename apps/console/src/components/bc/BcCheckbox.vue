@@ -3,7 +3,7 @@
     <input
       :checked="modelValue"
       type="checkbox"
-      class="h-4 w-4 rounded border-line-strong bg-surface accent-brand-500"
+      class="h-4 w-4 rounded-control border-line-strong bg-surface accent-brand-500"
       @change="$emit('update:modelValue', $event.target.checked)"
     >
     <span><slot /></span>

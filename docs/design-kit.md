@@ -15,6 +15,7 @@ Definidos como CSS variables em `src/style.css` e expostos ao Tailwind em `tailw
 | `brand-500` | `#76b900` | Accent: botão primário, item ativo, badge do plano. Texto sobre ele é `fg-inverse` (8,35:1). |
 | `brand-300` / `brand-400` | `#b4e020` / `#95cf12` | Texto e ícones de destaque sobre superfícies escuras; anel de foco (`brand-400`). |
 | `info` · `success` · `warning` · `danger` | escalas `sky` · `emerald` · `amber` · `red` | Só semântica: alertas, status, ações destrutivas. Azul não é accent. |
+| `category-cyan` · `category-purple` (texto: `-fg`) | `cyan` · `purple` do Tailwind | Só o ícone de serviço (`useConsoleUi`): distingue um serviço do outro, não indica estado. |
 | `surface` | `#030712` | Fundo da página. |
 | `surface-raised` | `#111827` | Painéis e cards. |
 | `surface-overlay` | `#1f2937` | Menus, popovers, listas suspensas. |
@@ -69,7 +70,19 @@ Composables: `usePlan()` (id, rótulo, cota, pago), `useMenu()`, `useFocusTrap()
 - Texto voltado ao cliente: nada de paths, nomes de grupo ou instruções técnicas soltas; isso vai em "Detalhes técnicos" ou só para staff.
 
 **Não faça**
-- Paleta crua (`blue-600`, `gray-500`, `amber-300`…) ou `text-[10px]`/`text-[11px]` em telas. O teste do kit falha.
-- `rounded-md/lg/xl` direto: use `rounded-control/card/overlay`.
+- Paleta crua (`blue-600`, `gray-500`, `amber-300`…), `text-[10px]`/`text-[11px]`, texto acima de `text-3xl` ou a cor da marca em `rgb()`.
+- `rounded` puro ou `rounded-md/lg/xl`: use `rounded-control/card/overlay`.
 - Cor como único sinal (lido/não lido, plano atual): sempre texto junto.
 - Tirar o `outline` de foco sem pôr outro indicador visível.
+
+`test/design-kit.test.mjs` varre `.vue`, `.js` e `index.html` e falha nos dois primeiros itens. Arquivo com pendência conhecida fica na lista `PENDING` do teste, com a issue que o corrige; quem corrige remove a linha.
+
+## Exceções
+
+Blocos que ficam fora dos `Bc*`, já com os tokens do kit. Exceção nova entra aqui com o motivo.
+
+| Onde | O quê | Motivo |
+|---|---|---|
+| `Billing.vue` | Card de plano (`<li>`) | O plano atual troca borda e fundo para `brand`, e `BcPanel` só tem o tom `danger`. É o único uso; um tom novo no kit não se paga. |
+| `Hermes.vue` | "Detalhes técnicos" (`<details>`) | Abre e fecha com o elemento nativo, com teclado e leitor de tela. O kit não tem componente de expandir, e `BcPanel` não tem `<summary>`. |
+| `Hermes.vue` | Nota de limite do terminal, na aba de acesso | Texto fixo dentro de um `BcPanel`, num poço `surface-sunken`. `BcAlert` daria ícone e cor de aviso a algo que não é um estado. |

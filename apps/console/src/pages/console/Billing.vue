@@ -71,7 +71,7 @@
     <div class="mt-10 grid gap-6 lg:grid-cols-3">
       <BcPanel class="lg:col-span-2" :title="t('console.billing.thisPeriod')">
         <p class="text-sm capitalize text-fg-muted">{{ period }}</p>
-        <p class="mt-3 text-4xl font-semibold tracking-tight text-fg">{{ amount }}</p>
+        <p class="mt-3 text-3xl font-semibold tracking-tight text-fg">{{ amount }}</p>
         <p class="mt-4 max-w-xl text-sm leading-relaxed text-fg-muted">
           {{ entitlement.status && entitlement.status !== 'none' ? t('console.billing.stripeHint') : t('console.billing.zeroHint') }}
         </p>
