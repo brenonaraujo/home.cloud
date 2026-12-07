@@ -100,7 +100,7 @@ test('nova tentativa volta ao splash e o clique duplo faz um login só', () =>
 // onde está depois do redirect, e o teste envia o evento que o navegador manda na restauração.
 test('voltar do provedor com a página em cache mostra tentar de novo', () =>
   withPage(app, { network: { allow: ENTRY, authorize: () => ({ status: 204 }) } }, async (page, net) => {
-    await page.goto(`${app.origin}/services?x=1#y`)
+    await page.goto(`${app.origin}/services?x=1#y`, { waitUntil: 'commit' })
     await assertSplash(page)
     while (!net.count('authorize')) await page.waitForTimeout(20)
     await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
