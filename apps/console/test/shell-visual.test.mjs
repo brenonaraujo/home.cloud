@@ -22,11 +22,10 @@ describe('shell visual language — mobile + tokens', () => {
     assert.match(sidebar, /fixed inset-0/)
   })
 
-  it('keeps search and menu tap targets at least 44px', () => {
+  // Search targets are measured in test/browser/combobox.test.mjs.
+  it('keeps menu tap targets at least 44px', () => {
     const topbar = src('components/console/ConsoleTopbar.vue')
-    const search = src('components/console/ConsoleSearch.vue')
     assert.match(topbar, /min-h-\[44px\].*min-w-\[44px\]/)
-    assert.match(search, /(?:min-h-\[44px\]|h-11)/)
   })
 
   it('hides secondary topbar chrome below lg so 768px stays usable with the hamburger', () => {

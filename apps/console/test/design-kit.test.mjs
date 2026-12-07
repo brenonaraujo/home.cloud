@@ -123,7 +123,6 @@ const RULES = {
 
 // Known debt. The list is exact: fixing a file means removing its line here.
 const PENDING = {
-  'radius outside the tokens': ['src/components/console/ConsoleSearch.vue'], // #63
   'brand colour as rgb()': ['src/components/HermesDock.vue'] // #64
 }
 
@@ -158,7 +157,7 @@ describe('no loose styling in screens (#44 acceptance, #62)', () => {
 
 describe('bc-ui components (#44 fase 1)', () => {
   const kit = [
-    'BcAlert', 'BcBadge', 'BcButton', 'BcCheckbox', 'BcCopy', 'BcDescriptionList', 'BcDialog',
+    'BcAlert', 'BcBadge', 'BcButton', 'BcCheckbox', 'BcCombobox', 'BcCopy', 'BcDescriptionList', 'BcDialog',
     'BcEmptyState', 'BcField', 'BcInput', 'BcMenu', 'BcMenuItem', 'BcPageHeader', 'BcPanel',
     'BcSelect', 'BcServiceCard', 'BcServiceRow', 'BcSkeleton', 'BcSplash', 'BcStatus', 'BcTabs', 'BcTextarea'
   ]
@@ -247,12 +246,11 @@ describe('screens (#44 fases 2 e 3)', () => {
     assert.match(dock, /!dock\.suppressed/)
   })
 
-  it('search follows the APG combobox and opens as a sheet on phones', () => {
-    const search = read('src/components/console/ConsoleSearch.vue')
-    assert.match(search, /aria-activedescendant/)
-    assert.match(search, /sm:w-\[max\(100%,24rem\)\]/)
-    assert.match(search, /openSheet/)
-    assert.match(search, /sm:hidden/)
+  // Roles, keyboard, sheet and list width are checked in test/browser/{combobox,search}.test.mjs.
+  it('search uses BcCombobox, which knows nothing about the catalog', () => {
+    assert.match(read('src/components/console/ConsoleSearch.vue'), /<BcCombobox\b/)
+    const imports = [...read('src/components/bc/BcCombobox.vue').matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)]
+    assert.deepEqual(imports.map(([, source]) => source), ['vue'])
   })
 })
 
