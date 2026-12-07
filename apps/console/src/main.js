@@ -36,7 +36,8 @@ const router = createRouter({
     {
       path: PATHS.hostAuth,
       name: 'console-host-auth',
-      component: ConsoleHostAuth
+      component: ConsoleHostAuth,
+      meta: { titleKey: 'console.site.gateTitle' }
     },
     {
       // Old bookmarks from when the console lived under brenon.cloud/console.

@@ -4,7 +4,7 @@
     v-bind="attrs"
     role="menuitem"
     tabindex="-1"
-    class="flex min-h-target w-full items-center gap-2 px-3 text-left text-sm transition-colors duration-fast focus:bg-white/10 focus:outline-none"
+    class="flex min-h-target w-full items-center gap-2 px-3 text-left text-sm transition-colors duration-fast focus:bg-white/10"
     :class="danger ? 'text-danger-300 hover:bg-danger-500/10' : 'text-fg hover:bg-white/5'"
   >
     <slot name="icon" />

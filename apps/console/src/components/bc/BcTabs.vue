@@ -28,7 +28,7 @@
       role="tabpanel"
       :aria-labelledby="id + '-tab-' + modelValue"
       tabindex="0"
-      class="pt-6 focus:outline-none"
+      class="rounded-control pt-6"
     >
       <slot :name="modelValue" />
     </div>

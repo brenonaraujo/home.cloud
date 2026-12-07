@@ -10,64 +10,116 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])'
 ].join(',')
 
+const isRendered = (el) => el.isConnected && el.getClientRects().length > 0
+
 export function focusableIn(root) {
   if (!root) return []
   return Array.from(root.querySelectorAll(FOCUSABLE)).filter(
-    (el) => !el.closest('[inert]') && el.getAttribute('aria-hidden') !== 'true'
+    (el) => isRendered(el) && !el.closest('[inert]') && el.getAttribute('aria-hidden') !== 'true'
   )
+}
+
+// Open traps, oldest first. Only the newest one answers to the keyboard.
+const traps = []
+
+// Safari does not focus a button on click, so the opener is also taken from the click.
+let clicked = null
+function rememberClick(event) {
+  clicked = event.target.closest?.(FOCUSABLE) || null
+  setTimeout(() => { clicked = null })
+}
+if (typeof document !== 'undefined') document.addEventListener('click', rememberClick, true)
+
+function holdsFocus(trap) {
+  const here = document.activeElement
+  return !here || here === document.body || Boolean(trap.container.value?.contains(here))
+}
+
+// A non-modal trap leaves the keyboard alone once the pointer moved focus to the page.
+function trapFor(event) {
+  const trap = traps[traps.length - 1]
+  return trap && !event.defaultPrevented && (trap.modal || holdsFocus(trap)) ? trap : null
+}
+
+// Roving items (tabindex -1) can sit past the last Tab stop, so position counts too.
+function isAtEdge(here, edge, backwards) {
+  const beyond = backwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING
+  return !edge || here === edge || Boolean(edge.compareDocumentPosition(here) & beyond)
+}
+
+function onTab(event) {
+  const trap = event.key === 'Tab' ? trapFor(event) : null
+  const root = trap?.container.value
+  if (!root) return
+  const items = focusableIn(root)
+  if (event.shiftKey) items.reverse()
+  const here = document.activeElement
+  if (root.contains(here) && !isAtEdge(here, items[items.length - 1], event.shiftKey)) return
+  event.preventDefault()
+  items[0]?.focus()
+}
+
+// Bubble phase: a menu inside the trap closes first and stops the event.
+// Chrome may hand us keys typed on a focused iframe; Esc there belongs to its content.
+function onEscapeKey(event) {
+  const trap = event.key === 'Escape' ? trapFor(event) : null
+  if (!trap?.onEscape || event.target.tagName === 'IFRAME') return
+  event.preventDefault()
+  event.stopPropagation()
+  trap.onEscape()
+}
+
+function enter(trap) {
+  if (!traps.length) {
+    document.addEventListener('keydown', onTab, true)
+    document.addEventListener('keydown', onEscapeKey)
+  }
+  traps.push(trap)
+}
+
+function leave(trap) {
+  const index = traps.indexOf(trap)
+  if (index < 0) return
+  traps.splice(index, 1)
+  if (traps.length) return
+  document.removeEventListener('keydown', onTab, true)
+  document.removeEventListener('keydown', onEscapeKey)
 }
 
 /**
  * Keeps Tab inside `container` while `active` is true, closes on Escape and
- * hands focus back to whatever had it before opening (WCAG 2.1.2 / 2.4.3).
+ * hands focus back to whatever opened it (WCAG 2.1.2 / 2.4.3), or to
+ * `fallback` when the opener is gone. `modal: false` still holds the keyboard
+ * but lets the pointer take focus to the page behind.
  */
-export function useFocusTrap(container, active, { onEscape, initialFocus } = {}) {
-  let returnTo = null
+export function useFocusTrap(container, active, { onEscape, initialFocus, fallback, modal = true } = {}) {
+  const trap = { container, onEscape, modal }
+  let opener = null
 
-  function onKey(event) {
-    if (!active.value) return
-    if (event.key === 'Escape' && onEscape) {
-      event.preventDefault()
-      event.stopPropagation()
-      onEscape()
-      return
-    }
-    if (event.key !== 'Tab') return
-    const items = focusableIn(container.value)
-    if (!items.length) {
-      event.preventDefault()
-      return
-    }
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
+  async function open() {
+    opener = clicked || document.activeElement
+    enter(trap)
+    await nextTick()
+    const target = initialFocus?.value || focusableIn(container.value)[0] || container.value
+    target?.focus?.()
   }
 
-  watch(
-    active,
-    async (on) => {
-      if (on) {
-        returnTo = document.activeElement
-        document.addEventListener('keydown', onKey, true)
-        await nextTick()
-        const target = initialFocus?.value || focusableIn(container.value)[0] || container.value
-        target?.focus?.()
-      } else {
-        document.removeEventListener('keydown', onKey, true)
-        if (returnTo && typeof returnTo.focus === 'function' && document.contains(returnTo)) {
-          returnTo.focus()
-        }
-        returnTo = null
-      }
-    },
-    { immediate: true }
-  )
+  async function close() {
+    const ours = holdsFocus(trap)
+    const returnTo = opener
+    opener = null
+    leave(trap)
+    // The page behind may be inert until the next render.
+    await nextTick()
+    if (!ours || active.value) return
+    if (returnTo && returnTo !== document.body && isRendered(returnTo)) returnTo.focus()
+    else fallback?.value?.focus()
+  }
 
-  onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
+  watch(active, (on, was) => {
+    if (on) open()
+    else if (was) close()
+  }, { immediate: true })
+
+  onBeforeUnmount(() => leave(trap))
 }

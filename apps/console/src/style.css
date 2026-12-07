@@ -50,6 +50,11 @@
     outline-offset: 0;
   }
 
+  /* Edge to edge in a menu or clipped by the tab list: the ring goes inside. */
+  :where([role^='menuitem'], [role='tab']):focus-visible {
+    outline-offset: -2px;
+  }
+
   * {
     scrollbar-color: rgb(var(--bc-line-strong)) transparent;
     scrollbar-width: thin;

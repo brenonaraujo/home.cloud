@@ -32,7 +32,7 @@
         role="menuitemradio"
         :aria-checked="locale === language.code ? 'true' : 'false'"
         tabindex="-1"
-        class="flex min-h-[44px] w-full items-center gap-3 px-4 text-sm text-fg hover:bg-white/5 focus:bg-white/10 focus:outline-none"
+        class="flex min-h-[44px] w-full items-center gap-3 px-4 text-sm text-fg hover:bg-white/5 focus:bg-white/10"
         @click="select(language.code)"
       >
         <span aria-hidden="true">{{ language.flag }}</span>
