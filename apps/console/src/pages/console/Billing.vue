@@ -164,6 +164,11 @@ async function refreshSession() {
   }
 }
 
+// A resposta pode chegar depois de a pessoa sair.
+function openPayment(url) {
+  if (auth.isAuthenticated) window.location.href = url
+}
+
 async function upgrade(plan) {
   error.value = ''
   if (!auth.idToken) {
@@ -172,7 +177,7 @@ async function upgrade(plan) {
   }
   busy.value = plan
   try {
-    window.location.href = await startCheckout(auth.idToken, plan)
+    openPayment(await startCheckout(auth.idToken, plan))
   } catch (err) {
     error.value = humanBillingError(err, t('console.billing.checkoutSoon'))
     busy.value = ''
@@ -183,7 +188,7 @@ async function portal() {
   error.value = ''
   busy.value = 'portal'
   try {
-    window.location.href = await startPortal(auth.idToken)
+    openPayment(await startPortal(auth.idToken))
   } catch (err) {
     error.value = humanBillingError(err, t('console.billing.portalError'))
     busy.value = ''

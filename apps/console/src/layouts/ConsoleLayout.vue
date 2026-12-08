@@ -38,6 +38,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { SITE_HOME } from '../config/console-paths.mjs'
+import { SIGN_OUT_KEY } from '../config/sign-out-mark.mjs'
 import { useAuthStore } from '../stores/authStore'
 import { useConsoleStore } from '../stores/consoleStore'
 import { useEntitlementStore } from '../stores/entitlementStore'
@@ -69,19 +70,23 @@ const onKey = (event) => {
   if (event.key === 'Escape') sidebarOpen.value = false
 }
 
-// Saiu e voltou com a página em cache: não há login em andamento, só o convite para entrar.
 const onShow = (event) => {
-  if (event.persisted && !auth.isAuthenticated) auth.error = 'interrupted'
+  if (event.persisted) auth.restore()
+}
+const onStorage = (event) => {
+  if (event.key === SIGN_OUT_KEY) auth.restore()
 }
 
 onMounted(() => {
   if (auth.isAuthenticated) catalog.load()
   window.addEventListener('keydown', onKey)
   window.addEventListener('pageshow', onShow)
+  window.addEventListener('storage', onStorage)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('pageshow', onShow)
+  window.removeEventListener('storage', onStorage)
 })
 
 watch(
@@ -110,7 +115,8 @@ watch(
 watch(
   () => auth.isAuthenticated,
   (ok, was) => {
-    if (was && !ok) window.location.replace(SITE_HOME)
+    // Na saída quem navega é o logout; na página restaurada fica o convite para entrar.
+    if (was && !ok && !auth.leaving && !auth.loginFailed) window.location.replace(SITE_HOME)
   }
 )
 </script>
