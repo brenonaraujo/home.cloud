@@ -173,7 +173,7 @@
           </li>
         </ul>
         <div class="mt-4 px-1 lg:hidden">
-          <LanguageSelector />
+          <LanguageSelector align="left" />
         </div>
       </div>
     </aside>

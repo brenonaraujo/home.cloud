@@ -72,8 +72,11 @@ test('menu de sessão: Tab, clique fora e segundo clique no botão fecham', () =
   await assertClosed(page)
   await trigger(page).click()
   await menu(page).waitFor()
-  await page.mouse.click(700, 790)
+  const url = page.url()
+  // O título não é link nem botão: se o clique navegasse, a troca de rota fecharia o menu.
+  await page.getByRole('heading', { level: 1 }).click()
   await assertClosed(page)
+  assert.equal(page.url(), url, 'o clique fora não navega')
   await trigger(page).click()
   await menu(page).waitFor()
   await trigger(page).click()
@@ -118,6 +121,16 @@ for (const [how, act] of Object.entries(SIGN_OUT)) {
     assert.deepEqual(await page.evaluate(() => window.logouts), [0])
   }))
 }
+
+test('menu de sessão: escolher um item fecha, sem trocar de página', () => withAgent(app, {}, async (page) => {
+  await countLogouts(page)
+  const url = page.url()
+  await openWith(page, 'Enter')
+  await item(page, 'Sign out').click()
+  await assertClosed(page)
+  assert.deepEqual(await page.evaluate(() => window.logouts), [0])
+  assert.equal(page.url(), url, 'o item não navega')
+}))
 
 test('o bloco de nome e e-mail só existe com o menu aberto, e o e-mail é só texto', () => withAgent(app, {}, async (page) => {
   const header = page.locator('header').first()

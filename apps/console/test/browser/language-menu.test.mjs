@@ -81,21 +81,62 @@ async function assertPlace(page, where, below) {
   for (const option of await options(page).all()) assert.equal((await option.boundingBox()).height >= 44, true)
 }
 
-test('idioma na topbar abre para baixo', () => withAgent(app, {}, async (page) => {
-  await openWith(page, 'Enter')
-  await assertPlace(page, 'header', true)
-}))
+/** Distância de cada lado do menu ao mesmo lado de `box`; negativa quando o menu passa dele. */
+const insets = (list, box) => ({
+  left: list.x - box.x,
+  top: list.y - box.y,
+  right: box.x + box.width - list.x - list.width,
+  bottom: box.y + box.height - list.y - list.height
+})
 
-for (const width of [375, 768]) {
-  test(`idioma na gaveta a ${width}px abre para cima, e escolher não fecha a gaveta`, () =>
+async function assertInside(page, name, box) {
+  const sides = insets(await menu(page).boundingBox(), box)
+  for (const [side, inset] of Object.entries(sides)) assert.equal(inset >= 0, true, `${name}, ${side}: ${inset}px`)
+}
+
+for (const width of [1024, 1280]) {
+  test(`idioma na topbar a ${width}px abre para baixo, alinhado à direita do botão`, () =>
     withAgent(app, { width }, async (page) => {
-      await button(page, 'Open menu').click()
-      await assertFocused(page.locator('aside a').first())
-      await openWith(page, 'Enter', 'aside')
-      await assertPlace(page, 'aside', false)
-      await page.keyboard.press('End')
-      await page.keyboard.press('Enter')
-      await assertClosed(page, 'aside')
-      assert.equal(await page.locator('header').first().evaluate((el) => Boolean(el.closest('[inert]'))), true, 'a gaveta continua aberta')
+      await openWith(page, 'Enter')
+      await assertPlace(page, 'header', true)
+      const { right } = insets(await menu(page).boundingBox(), await trigger(page).boundingBox())
+      assert.equal(Math.abs(right) < 0.5, true, `bordas direitas a ${right}px`)
     }))
+}
+
+async function openDrawer(page) {
+  await button(page, 'Open menu').click()
+  await assertFocused(page.locator('aside a').first())
+  // O foco chega antes do fim da transição: sem esperar, a medida sai com a gaveta ainda fora da tela.
+  await page.waitForFunction(() => document.querySelector('aside').getBoundingClientRect().x === 0)
+}
+
+async function choosePortuguese(page) {
+  await openWith(page, 'Enter', 'aside')
+  await assertFocused(options(page).nth(0))
+  await page.keyboard.press('End')
+  await assertFocused(options(page).nth(1))
+  await page.keyboard.press('Enter')
+  await assertClosed(page, 'aside')
+  await button(page, 'Idioma: Português').waitFor()
+}
+
+for (const width of [320, 375, 768]) {
+  for (const language of ['inglês', 'português']) {
+    test(`idioma na gaveta a ${width}px, em ${language}: abre para cima e cabe na tela e na gaveta`, () =>
+      withAgent(app, { width }, async (page) => {
+        await openDrawer(page)
+        if (language === 'português') await choosePortuguese(page)
+        await openWith(page, 'Enter', 'aside')
+        await assertPlace(page, 'aside', false)
+        await assertInside(page, 'tela', { x: 0, y: 0, ...page.viewportSize() })
+        await assertInside(page, 'gaveta', await page.locator('aside').boundingBox())
+      }))
+  }
+
+  test(`idioma na gaveta a ${width}px: escolher não fecha a gaveta`, () => withAgent(app, { width }, async (page) => {
+    await openDrawer(page)
+    await choosePortuguese(page)
+    assert.equal(await page.locator('header').first().evaluate((el) => Boolean(el.closest('[inert]'))), true, 'a gaveta continua aberta')
+  }))
 }
