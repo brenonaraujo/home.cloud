@@ -32,6 +32,7 @@
     <div
       v-if="open"
       :id="listId"
+      ref="list"
       class="absolute left-0 z-50 mt-2 max-h-80 w-full overflow-y-auto rounded-overlay border border-line bg-surface-overlay py-2 shadow-xl sm:w-[max(100%,24rem)]"
       role="listbox"
       :aria-label="listLabel"
@@ -45,7 +46,7 @@
         :aria-selected="active === index ? 'true' : 'false'"
         class="flex min-h-target w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-sm"
         :class="active === index ? 'bg-white/10 text-fg' : 'text-fg-muted'"
-        @mouseenter="active = index"
+        @mousemove="onHover($event, index)"
         @mousedown.prevent
         @click="choose(option)"
       >
@@ -77,6 +78,8 @@ const open = defineModel('open', { type: Boolean, default: false })
 const active = ref(0)
 const root = ref(null)
 const input = ref(null)
+const list = ref(null)
+let pointer = null // last mouse position seen on the page
 const listId = computed(() => `${props.id}-list`)
 const optionId = (index) => `${props.id}-opt-${index}`
 
@@ -85,6 +88,7 @@ watch(open, (on) => { if (!on) active.value = 0 })
 function onInput() {
   open.value = true
   active.value = 0
+  if (list.value) list.value.scrollTop = 0
 }
 
 function choose(option) {
@@ -105,9 +109,26 @@ function onEscape() {
 function move(delta) {
   const total = props.options.length
   if (!total) return
-  if (open.value) active.value = (active.value + delta + total) % total
+  if (open.value) goTo((active.value + delta + total) % total)
   else open.value = true
 }
+
+// Not scrollIntoView: it also scrolls the ancestors, and the shell cannot be scrolled back.
+function goTo(index) {
+  active.value = index
+  const option = list.value?.children[index]
+  if (!option) return
+  const lowest = option.offsetTop + option.offsetHeight - list.value.clientHeight
+  list.value.scrollTop = Math.min(option.offsetTop, Math.max(list.value.scrollTop, lowest))
+}
+
+// When the list scrolls under a still mouse, the browser may fire mouse events at the same position.
+function onHover({ clientX, clientY }, index) {
+  if (pointer?.clientX !== clientX || pointer?.clientY !== clientY) active.value = index
+}
+
+// Bubbles here after onHover, which still compares with the previous position.
+const onDocMove = ({ clientX, clientY }) => { pointer = { clientX, clientY } }
 
 // The clicked element may already be gone (v-if); the event path still has the boundary.
 function onDocClick(event) {
@@ -116,8 +137,14 @@ function onDocClick(event) {
   emit('outside')
 }
 
-onMounted(() => document.addEventListener('click', onDocClick))
-onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
+onMounted(() => {
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('mousemove', onDocMove)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('mousemove', onDocMove)
+})
 
 defineExpose({ focus: () => input.value?.focus() })
 </script>
