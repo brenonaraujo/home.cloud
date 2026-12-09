@@ -33,6 +33,7 @@
           class="min-h-0 w-full flex-1 border-0 bg-black"
           :src="tuiSrc"
           :title="t('console.site.dockTitle')"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         />
         <div v-else class="p-4">
           <BcAlert tone="warning">{{ panelError || t('console.site.dockNotReady') }}</BcAlert>

@@ -50,8 +50,8 @@ export function serviceDetails(svc, locale = 'en') {
     plan: servicePlan(svc),
     access: serviceAccess(svc),
     host: hostnameOf(svc.url),
-    docsUrl: facts?.docsUrl || '',
-    statusUrl: facts?.statusUrl || 'https://status.brenon.cloud',
+    docsUrl: svc.docsUrl || facts?.docsUrl || '',
+    statusUrl: svc.statusUrl || facts?.statusUrl || 'https://status.brenon.cloud',
     bullets
   }
 }

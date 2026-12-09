@@ -1,3 +1,5 @@
+import { safeLink } from '../config/safe-link.mjs'
+
 const BASE = 'https://control.brenon.cloud'
 
 async function readJSON(res) {
@@ -168,10 +170,11 @@ export function retainLiveInstance(current, next, catalogOk) {
   return next || null
 }
 
+/** A refused explicit tuiUrl yields '' (no iframe), never the hostname fallback. */
 export function hermesTuiUrl(instance) {
   const explicit = String(instance?.tuiUrl || '').trim()
-  if (explicit) return explicit
+  if (explicit) return safeLink(explicit)
   const host = String(instance?.hostname || '').trim()
   if (!host) return ''
-  return `https://${host}/hermes/tui`
+  return safeLink(`https://${host}/hermes/tui`)
 }

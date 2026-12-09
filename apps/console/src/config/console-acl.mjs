@@ -7,6 +7,7 @@
  * session's Authentik groups (all_groups / groups claim).
  * Control is never '*': staff group only, never a paid plan.
  */
+import { safeLink } from './safe-link.mjs'
 
 export const CONTROL_HOST = 'control.brenon.cloud'
 export const CONTROL_URL = 'https://control.brenon.cloud'
@@ -22,34 +23,35 @@ export function isControlService(svc) {
   }
 }
 
+function localized(value, fallback) {
+  if (!value || typeof value !== 'object') return { en: fallback, pt: fallback }
+  return { en: value.en || fallback, pt: value.pt || value.en || fallback }
+}
+
+function catalogGroups(raw) {
+  const groups = Array.isArray(raw.groups) ? raw.groups : raw.consoleGroups
+  return Array.isArray(groups) ? groups.map((g) => String(g)).filter(Boolean) : []
+}
+
+/** A row whose launch link is refused is dropped; refused docs/status links become ''. */
 export function normalizeCatalogService(raw) {
   if (!raw || typeof raw !== 'object') return null
   const id = String(raw.id || '').trim()
   if (!id) return null
-  const url = String(raw.url || raw.launchUrl || '').trim()
+  const url = safeLink(raw.url || raw.launchUrl)
   if (!url) return null
   const name = raw.name || id
-  const title = raw.title && typeof raw.title === 'object'
-    ? { en: raw.title.en || name, pt: raw.title.pt || raw.title.en || name }
-    : { en: name, pt: name }
-  const description = raw.description && typeof raw.description === 'object'
-    ? { en: raw.description.en || '', pt: raw.description.pt || raw.description.en || '' }
-    : { en: '', pt: '' }
-  const groups = Array.isArray(raw.groups)
-    ? raw.groups
-    : Array.isArray(raw.consoleGroups)
-      ? raw.consoleGroups
-      : []
-  const kind = raw.kind || raw.category || ''
   return {
     id,
-    title,
-    description,
+    title: localized(raw.title, name),
+    description: localized(raw.description, ''),
     url,
-    groups: groups.map((g) => String(g)).filter(Boolean),
+    docsUrl: safeLink(raw.docsUrl),
+    statusUrl: safeLink(raw.statusUrl),
+    groups: catalogGroups(raw),
     icon: raw.icon || 'cube',
     color: raw.color || 'blue',
-    kind
+    kind: raw.kind || raw.category || ''
   }
 }
 
