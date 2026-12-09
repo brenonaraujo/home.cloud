@@ -3,7 +3,7 @@
     <img src="/brenon-cloud-logo.png" alt="Brenon Cloud" class="h-16 w-16" />
     <div role="status" class="flex max-w-md flex-col items-center gap-3 text-center">
       <span
-        v-if="!error"
+        v-if="busy && !error"
         class="h-5 w-5 animate-spin rounded-full border-2 border-brand-400 border-r-transparent"
         aria-hidden="true"
       />
@@ -16,6 +16,8 @@
 <script setup>
 defineProps({
   message: { type: String, required: true },
-  error: { type: Boolean, default: false }
+  error: { type: Boolean, default: false },
+  // Falso quando a tela espera um clique: sem indicador de carregamento.
+  busy: { type: Boolean, default: true }
 })
 </script>

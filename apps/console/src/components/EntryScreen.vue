@@ -1,5 +1,5 @@
 <template>
-  <BcSplash :message="text" :error="unconfigured || auth.loginFailed">
+  <BcSplash :message="text" :error="unconfigured || auth.loginFailed" :busy="!waiting">
     <BcButton v-if="auth.loginFailed" variant="primary" @click="retry">{{ t('auth.retry') }}</BcButton>
     <BcButton v-else-if="waiting" variant="primary" @click="retry">{{ t('auth.signIn') }}</BcButton>
   </BcSplash>
