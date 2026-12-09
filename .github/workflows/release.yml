@@ -31,7 +31,8 @@ permissions: {}
 # run in this same workflow after the tag exists (or on an exact tag push).
 #
 # One build: `build` pushes the image by digest (no tag). `verify` runs smoke and
-# Trivy on that digest. `promote` points the tags at that same digest.
+# Trivy on that digest. `promote` points the tags at that same digest, through
+# .github/scripts/promote-tags.sh, and never rewrites an existing vX.Y.Z.
 
 env:
   REGISTRY: ghcr.io
@@ -265,20 +266,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       packages: write
     outputs:
       digest: ${{ steps.check.outputs.digest }}
     steps:
-      - name: Login to GHCR
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+      # The promotion script comes from the workflow's own commit, never from
+      # the tag being released.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # Re-PUT the exact manifest bytes under each tag. `imagetools create` would
-      # wrap a single manifest in a new index (new digest), so it is not used here.
-      - name: Tag the tested digest
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # Every tag is checked (HEAD, Docker-Content-Digest) before the first PUT.
+      # vX.Y.Z on another digest fails; latest, sha-* and ensaio-* move. The
+      # script re-PUTs the exact manifest bytes and reads each tag back.
+      # The rehearsal also checks the last vX.Y.Z read-only and logs "recusaria".
+      - name: Check every tag, then tag the tested digest
+        id: check
         env:
+          SCHEME: https
           DIGEST: ${{ needs.build.outputs.digest }}
           ENSAIO: ${{ needs.resolve-tag.outputs.ensaio }}
           TAG: ${{ needs.resolve-tag.outputs.tag }}
@@ -287,43 +293,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          promote=.github/scripts/promote-tags.sh
           if [ "$ENSAIO" = "true" ]; then
-            tags=("ensaio-${SHA_SHORT}")
-          else
-            tags=("$TAG" "sha-${SHA_SHORT}" "latest")
-          fi
-          printf '%s\n' "${tags[@]}" > /tmp/tags.txt
-          api="https://${REGISTRY}/v2/${IMAGE_NAME}/manifests"
-          bearer="$(curl -fsS -u "${GH_ACTOR}:${GH_TOKEN}" \
-            "https://${REGISTRY}/token?scope=repository:${IMAGE_NAME}:pull,push" | jq -r .token)"
-          echo "::add-mask::${bearer}"
-          mt="application/vnd.oci.image.manifest.v1+json"
-          curl -fsS -H "Authorization: Bearer ${bearer}" -H "Accept: ${mt}" \
-            -o /tmp/manifest.json "${api}/${DIGEST}"
-          if [ "sha256:$(sha256sum /tmp/manifest.json | cut -d' ' -f1)" != "$DIGEST" ]; then
-            echo "::error::fetched manifest does not match ${DIGEST}"
-            exit 1
-          fi
-          for t in "${tags[@]}"; do
-            curl -fsS -X PUT -H "Authorization: Bearer ${bearer}" -H "Content-Type: ${mt}" \
-              --data-binary @/tmp/manifest.json "${api}/${t}"
-            echo "tagged ${REGISTRY}/${IMAGE_NAME}:${t}"
-          done
-      - name: Verify digest in registry
-        id: check
-        env:
-          DIGEST: ${{ needs.build.outputs.digest }}
-        run: |
-          set -euo pipefail
-          img="${REGISTRY}/${IMAGE_NAME}"
-          while read -r t; do
-            got="sha256:$(docker buildx imagetools inspect --raw "${img}:${t}" | sha256sum | cut -d' ' -f1)"
-            if [ "$got" != "$DIGEST" ]; then
-              echo "::error::${img}:${t} is ${got}, expected ${DIGEST}"
-              exit 1
+            last="$(bash "$promote" latest-semver)"
+            if [ -n "$last" ]; then
+              echo "rehearsal: read-only check of ${last} against the built digest"
+              bash "$promote" check "$last"
+            else
+              echo "rehearsal: no vX.Y.Z in the registry yet"
             fi
-            echo "GHCR ${img}:${t} -> ${got}"
-          done < /tmp/tags.txt
+            bash "$promote" promote "ensaio-${SHA_SHORT}"
+          else
+            bash "$promote" promote "$TAG" "sha-${SHA_SHORT}" latest
+          fi
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
       - name: Package public for Portainer github-registry
         env:

@@ -14,7 +14,7 @@ jobs:
   contracts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: required contracts exist
         run: |
           test -f SPEC.md
@@ -36,8 +36,8 @@ jobs:
       run:
         working-directory: apps/console
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -54,7 +54,7 @@ jobs:
     needs: [console]
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Build console image from platform/spa-nginx
         run: |
           docker build -f platform/spa-nginx/Dockerfile \
@@ -64,7 +64,7 @@ jobs:
       - name: Smoke health, shell HTML, SPA fallback
         run: bash platform/spa-nginx/smoke.sh --skip-build --image home-cloud-console:ci --port 18082
       - name: Trivy image scan (block CRITICAL)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: home-cloud-console:ci
           format: table
@@ -73,7 +73,7 @@ jobs:
           ignore-unfixed: true
       - name: Trivy SARIF
         if: always()
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: home-cloud-console:ci
           format: sarif
@@ -83,6 +83,27 @@ jobs:
       - name: Upload Trivy SARIF
         if: always() && hashFiles('trivy-console.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3.39.6
         with:
           sarif_file: trivy-console.sarif
+
+  # promote-tags.sh against a local registry:2: a fixed tag is never rewritten.
+  # No secrets; http only to localhost. release.yml runs the script over https.
+  promote-tags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      registry:
+        image: registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+        ports:
+          - 5000:5000
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Promotion refuses to rewrite vX.Y.Z (registry:2)
+        env:
+          REGISTRY: localhost:5000
+        run: bash .github/scripts/promote-tags.test.sh
