@@ -19,6 +19,8 @@ Implementação de referência em produção (lab Brenon): identidade, catálogo
 | 7 | [docs/roadmap.md](./docs/roadmap.md) | Fases. O que *não* fazer agora. |
 | 8 | [docs/add-a-service.md](./docs/add-a-service.md) | Blueprint do próximo hostname (quando formos implementar). |
 | 9 | [docs/papers.md](./docs/papers.md) | Bibliografia. |
+| 10 | [docs/self-hosting.md](./docs/self-hosting.md) | Como rodar o console numa instalação própria e quais variáveis o código aceita. |
+| 11 | [SECURITY.md](./SECURITY.md) | Como relatar um problema de segurança em particular. |
 
 Se só tiver dois minutos: leia o diagrama em [ARCHITECTURE.md](./ARCHITECTURE.md) e a tabela de taxonomia.
 
