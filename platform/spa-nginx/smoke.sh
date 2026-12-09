@@ -114,4 +114,58 @@ if ! grep -F -q "$EXPECT_TITLE" /tmp/spa-route.html; then
   exit 1
 fi
 
+# Cabeçalhos de segurança: em toda resposta (server e cada location).
+BASE="http://127.0.0.1:${HOST_PORT}"
+ASSET="$(grep -oE '/assets/[^"]+\.js' /tmp/spa-root.html | head -n1 || true)"
+if [[ -z "$ASSET" ]]; then
+  echo "FAIL: no /assets/*.js referenced by index.html" >&2
+  exit 1
+fi
+
+header() { # header <file> <name> -> values joined by ", " (case-insensitive, CR stripped)
+  awk -v n="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" '
+    { line=$0; sub(/\r$/, "", line); i=index(line, ":"); if (!i) next
+      k=tolower(substr(line, 1, i-1)); if (k==n) { v=substr(line, i+1); sub(/^ +/, "", v); out=(out=="" ? v : out ", " v) } }
+    END { print out }' "$1"
+}
+
+expect_header() { # expect_header <file> <path> <name> <exact value>
+  local got
+  got="$(header "$1" "$3")"
+  if [[ "$got" != "$4" ]]; then
+    echo "FAIL: $2 $3 expected '$4', got '${got}'" >&2
+    exit 1
+  fi
+}
+
+for path in /health / "$SPA_PATH" "$ASSET"; do
+  hfile="$(mktemp)"
+  curl -fsS -o /dev/null -D "$hfile" "${BASE}${path}"
+  expect_header "$hfile" "$path" X-Content-Type-Options "nosniff"
+  expect_header "$hfile" "$path" Referrer-Policy "strict-origin-when-cross-origin"
+  expect_header "$hfile" "$path" Strict-Transport-Security "max-age=31536000"
+  expect_header "$hfile" "$path" Content-Security-Policy "frame-ancestors 'self'"
+  ro="$(header "$hfile" Content-Security-Policy-Report-Only)"
+  if [[ "$ro" != *"frame-src 'self' https://*.brenon.cloud"* ]]; then
+    echo "FAIL: ${path} CSP-Report-Only missing frame-src for the dock: '${ro}'" >&2
+    exit 1
+  fi
+  if [[ "$ro" == *report-uri* || "$ro" == *report-to* ]]; then
+    echo "FAIL: ${path} CSP-Report-Only must not have a report endpoint" >&2
+    exit 1
+  fi
+  cc="$(header "$hfile" Cache-Control)"
+  case "$path" in
+    /health) want="no-store" ;;
+    /assets/*) want="public, immutable" ;;
+    *) want="no-cache" ;;
+  esac
+  if [[ "$cc" != *"$want"* ]]; then
+    echo "FAIL: ${path} Cache-Control expected '${want}', got '${cc}'" >&2
+    exit 1
+  fi
+  echo "headers ${path} ok cache-control=${cc}"
+  rm -f "$hfile"
+done
+
 echo "SMOKE_OK port=${HOST_PORT} image=${IMAGE}"
