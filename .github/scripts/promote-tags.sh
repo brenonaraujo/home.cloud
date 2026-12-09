@@ -46,7 +46,8 @@ login() {
     "${SCHEME}://${REGISTRY}/token?scope=repository:${IMAGE_NAME}:pull,push" \
     | jq -er '"Authorization: Bearer " + .token' > "$hdr"
   rm -f "$netrc"
-  if [ -n "${GITHUB_ACTIONS:-}" ]; then printf '::add-mask::%s\n' "$(cut -d' ' -f3- "$hdr")"; fi
+  # stderr: stdout is data (latest-semver is read with $(...)).
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then printf '::add-mask::%s\n' "$(cut -d' ' -f3- "$hdr")" >&2; fi
   AUTH=(-H "@$hdr")
 }
 

@@ -119,6 +119,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 ' "$STUB_PORT" &
 STUB_PID=$!
+disown "$STUB_PID"
 trap 'kill "$STUB_PID" 2>/dev/null; rm -rf "$WORK"' EXIT
 sleep 1
 for t in s401 s403 s429 s500 nodigest; do
