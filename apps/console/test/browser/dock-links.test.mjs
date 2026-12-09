@@ -59,8 +59,7 @@ test('o terminal não consegue navegar a página do console, nem com clique', ()
   assert.equal(await panel(page).getAttribute('aria-hidden'), 'false', 'o dock continua aberto')
 }))
 
-test('tuiUrl e launchUrl fora de https: sem iframe e sem link no painel', () => {
-  const refused = { ...AGENT, tuiUrl: `http://${AGENT.hostname}/hermes/tui`, launchUrl: 'javascript:alert(1)' }
+function refusedPanel(refused, check) {
   const options = {
     session: fakeSession({ profile: { sub: 'fake-user', name: 'Test Member', email: AGENT.email, groups: ['plan-pro'] } }),
     network: { allow: SIGNED_IN, hermes: () => json({ instances: [refused] }) },
@@ -72,6 +71,17 @@ test('tuiUrl e launchUrl fora de https: sem iframe e sem link no painel', () => 
     await panel(page).getByRole('alert').waitFor()
     assert.equal(await page.locator('iframe').count(), 0)
     assert.equal(await panel(page).locator('a[href]').count(), 0)
-    assert.equal(await page.locator('[href^="javascript:"], [src^="http:"]').count(), 0)
+    await check?.(page)
   })
+}
+
+test('tuiUrl e launchUrl fora de https: sem iframe e sem link no painel', () => refusedPanel(
+  { ...AGENT, tuiUrl: `http://${AGENT.hostname}/hermes/tui`, launchUrl: 'javascript:alert(1)' },
+  async (page) => assert.equal(await page.locator('[href^="javascript:"], [src^="http:"]').count(), 0)
+))
+
+// Passa pela regra do https; só a regra do host do console (#98) recusa.
+test('tuiUrl e launchUrl no host do console: sem iframe e sem link no painel', () => {
+  const { host } = new URL(app.origin)
+  return refusedPanel({ ...AGENT, tuiUrl: `https://${host}/hermes/tui`, launchUrl: `https://${host}/hermes` })
 })

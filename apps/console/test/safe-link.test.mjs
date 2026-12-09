@@ -1,8 +1,8 @@
 // Links externos: só https vira href ou src (#89).
-import { describe, it } from 'node:test'
+import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { safeLink } from '../src/config/safe-link.mjs'
+import { panelLink, safeLink } from '../src/config/safe-link.mjs'
 import { normalizeCatalogService } from '../src/config/console-acl.mjs'
 import { serviceDetails } from '../src/config/console-service-details.mjs'
 import { hermesTuiUrl } from '../src/api/hermesApi.js'
@@ -86,6 +86,58 @@ describe('painel: tuiUrl e launchUrl', () => {
   it('recusam hostname que não forma uma URL', () => {
     assert.equal(hermesTuiUrl({ hostname: 'a b' }), '')
     assert.equal(hermesDashboardUrl({ hostname: 'a b' }), '')
+  })
+})
+
+describe('painel: endereço na origem do console (#98)', () => {
+  const CONSOLE = 'console.brenon.cloud'
+  const SAME_HOST = [
+    'https://console.brenon.cloud/hermes/tui',
+    'https://CONSOLE.brenon.cloud/x',
+    'https://console.brenon.cloud:8443/x',
+    'https://console.brenon.cloud./x',
+    'https://console.brenon.cloud/',
+    'https://user@console.brenon.cloud/x'
+  ]
+  const OTHER_HOST = [
+    'https://agent-x.brenon.cloud/hermes/tui',
+    'https://control.brenon.cloud/x',
+    'https://console.brenon.cloud.evil.test/x',
+    'https://evil.test/?next=https://console.brenon.cloud'
+  ]
+  afterEach(() => { delete globalThis.location })
+
+  for (const url of SAME_HOST) {
+    it(`recusa ${url}`, () => assert.equal(panelLink(url, CONSOLE), ''))
+  }
+  for (const url of OTHER_HOST) {
+    it(`aceita ${url}`, () => assert.equal(panelLink(url, CONSOLE), url))
+  }
+  it('continua recusando o que safeLink recusa', () => {
+    for (const value of Object.values(REFUSED)) assert.equal(panelLink(value, CONSOLE), '')
+  })
+  it('sem location e sem hostname injetado, não recusa nada a mais', () => {
+    assert.equal(globalThis.location, undefined)
+    assert.equal(panelLink('https://console.brenon.cloud/x'), 'https://console.brenon.cloud/x')
+  })
+  it('lê o hostname do console na hora da chamada', () => {
+    globalThis.location = { hostname: CONSOLE }
+    assert.equal(panelLink('https://console.brenon.cloud/x'), '')
+    assert.equal(panelLink('https://agent-x.brenon.cloud/x'), 'https://agent-x.brenon.cloud/x')
+  })
+  it('tuiUrl, launchUrl e hostname no host do console dão vazio, sem plano B', () => {
+    globalThis.location = { hostname: CONSOLE }
+    const explicit = { hostname: 'agent-x.brenon.cloud', tuiUrl: 'https://Console.brenon.cloud:443/', launchUrl: 'https://console.brenon.cloud/hermes' }
+    assert.equal(hermesTuiUrl(explicit), '')
+    assert.equal(hermesDashboardUrl(explicit), '')
+    assert.equal(hermesDashboardChatUrl(explicit, 's1'), '')
+    assert.equal(hermesTuiUrl({ hostname: CONSOLE }), '')
+    assert.equal(hermesDashboardUrl({ hostname: 'CONSOLE.brenon.cloud' }), '')
+  })
+  it('agent-* continua igual com o hostname do console presente', () => {
+    globalThis.location = { hostname: CONSOLE }
+    assert.equal(hermesTuiUrl({ hostname: 'agent-x.brenon.cloud' }), 'https://agent-x.brenon.cloud/hermes/tui')
+    assert.equal(hermesDashboardUrl({ hostname: 'agent-x.brenon.cloud' }), 'https://agent-x.brenon.cloud/hermes')
   })
 })
 

@@ -1,4 +1,4 @@
-import { safeLink } from '../config/safe-link.mjs'
+import { panelLink } from '../config/safe-link.mjs'
 
 const metrics ={ list: 0, resume: 0, launch: 0, refuse: 0 }
 
@@ -29,10 +29,10 @@ export function canUseHermesSessions(instance) {
 /** A refused explicit launchUrl yields '' (no link), never the hostname fallback. */
 export function hermesDashboardUrl(instance) {
   const explicit = String(instance?.launchUrl || '').trim()
-  if (explicit) return safeLink(explicit)
+  if (explicit) return panelLink(explicit)
   const host = String(instance?.hostname || '').trim()
   if (!host) return ''
-  return safeLink(`https://${host}/hermes`)
+  return panelLink(`https://${host}/hermes`)
 }
 
 export function hermesDashboardChatUrl(instance, sessionId) {
