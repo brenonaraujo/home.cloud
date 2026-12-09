@@ -17,7 +17,7 @@ nomeado `spa`:
 docker build -f platform/spa-nginx/Dockerfile \
   --build-context spa=apps/console \
   --build-arg VITE_ANALYTICS_URL=https://analytics.example.test \
-  --build-arg VITE_ANALYTICS_WEBSITE_ID=<website-id> \
+  --build-arg VITE_ANALYTICS_WEBSITE_ID="00000000-0000-0000-0000-000000000000" \
   -t console:local \
   platform/spa-nginx
 ```
@@ -60,9 +60,10 @@ Pontos desta versão:
   `redirect_uri` usa a origem do navegador mais `/auth/callback`. Usar
   outro provedor exige mudar essas constantes.
 - A URL do control plane também é **fixa nesta versão**
-  (`https://control.brenon.cloud`, na primeira linha de
-  `apps/console/src/api/*Api.js`). Sem acesso a ela, o catálogo cai no
-  fallback offline.
+  (`https://control.brenon.cloud`): constante `BASE` em
+  `apps/console/src/api/billingApi.js` e `apps/console/src/api/hermesApi.js`,
+  e `CONSOLE_CATALOG_URL` em `apps/console/src/api/consoleCatalogApi.js`.
+  Sem acesso a ela, o catálogo cai no fallback offline.
 
 ## 3. Stack
 
@@ -118,8 +119,12 @@ export SECRETS_DIR="$HOME/.config/console-secrets"
 ```
 
 Sem `PORTAINER_URL` ou `ENDPOINT_ID`, os scripts saem com código 2 antes
-de qualquer chamada de rede. Os arquivos que cada script espera em
-`SECRETS_DIR` estão listados no começo dele; o script para se faltar um.
+de qualquer chamada de rede. Os arquivos que cada script lê de
+`SECRETS_DIR` estão listados no começo dele, e o script para se faltar
+um. A exceção é `umami-admin.password`: quando ele falta,
+`set-admin-password.sh` o gera (permissão 0600) antes de gravar o hash.
+`create-stack.sh` não gera nada e também para se esse arquivo faltar.
+A ordem dos dois está em `deploy/analytics/README.md`.
 
 ## 6. Problemas de segurança
 
