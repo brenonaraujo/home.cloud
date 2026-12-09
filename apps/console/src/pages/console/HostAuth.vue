@@ -17,6 +17,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '../../stores/authStore'
 import BcSplash from '../../components/bc/BcSplash.vue'
 import { grantHostSession, humanHermesError } from '../../api/hermesApi.js'
+import { siteDestination } from '../../config/site-destination.mjs'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -36,9 +37,9 @@ async function grant() {
   busy.value = true
   error.value = ''
   try {
-    await grantHostSession(auth.idToken, host.value)
-    const next = host.value.replace(/^https?:\/\//, '')
-    window.location.href = 'https://' + next
+    const target = siteDestination(await grantHostSession(auth.idToken, host.value))
+    if (target) window.location.href = target
+    else error.value = t('console.site.gateDenied')
   } catch (err) {
     error.value = humanHermesError(err, t('console.site.gateDenied'))
   } finally {

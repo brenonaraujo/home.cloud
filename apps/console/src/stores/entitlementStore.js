@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { fetchBillingMe } from '../api/billingApi.js'
 import { readEntitlement, writeEntitlement } from '../config/console-entitlement.mjs'
+import { forgetLocalData } from '../config/local-data.mjs'
 
 function browserStorage() {
   try {
@@ -51,6 +52,8 @@ export const useEntitlementStore = defineStore('entitlement', () => {
     }
     try {
       const me = await fetchBillingMe(idToken)
+      // A pessoa saiu (ou trocou de conta) enquanto a resposta vinha: nada é gravado.
+      if (key && emailKey.value !== key) return
       apply({
         plan: me?.plan || '',
         status: me?.status || '',
@@ -69,7 +72,9 @@ export const useEntitlementStore = defineStore('entitlement', () => {
     }
   }
 
-  function clear() {
+  /** Com o e-mail, apaga também o que ficou guardado no navegador. */
+  function clear(email) {
+    if (email) forgetLocalData(browserStorage(), email)
     plan.value = ''
     status.value = ''
     customerId.value = ''
