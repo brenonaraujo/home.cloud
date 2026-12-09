@@ -11,15 +11,17 @@ on:
         description: Existing vMAJOR.MINOR.PATCH to publish (no new GitHub Release)
         required: false
         default: ''
+      ensaio:
+        description: Rehearsal - build, smoke, Trivy, push only ensaio-<sha7>; no Release, no vX.Y.Z/latest, no webhook
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: release-console
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  packages: write
-  security-events: write
+permissions: {}
 
 # Product tags (v0.1.0…), not harness VERSION (1.15.x).
 # Conventional Commits on the squash merge: feat → minor, fix → patch, ! → major.
@@ -27,6 +29,9 @@ permissions:
 #
 # GITHUB_TOKEN tag create does not re-trigger workflows. Console GHCR + webhook
 # run in this same workflow after the tag exists (or on an exact tag push).
+#
+# One build: `build` pushes the image by digest (no tag). `verify` runs smoke and
+# Trivy on that digest. `promote` points the tags at that same digest.
 
 env:
   REGISTRY: ghcr.io
@@ -36,13 +41,16 @@ jobs:
   github-release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       tag: ${{ steps.cut.outputs.tag }}
       created: ${{ steps.cut.outputs.created }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Create GitHub Release from Conventional Commit
         id: cut
         env:
@@ -67,55 +75,98 @@ jobs:
       (
         (needs.github-release.result == 'success' && needs.github-release.outputs.created == 'true') ||
         (needs.github-release.result == 'skipped' && github.event_name == 'push' && github.ref_type == 'tag') ||
-        (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+        (github.event_name == 'workflow_dispatch' && (inputs.tag != '' || inputs.ensaio))
       )
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
-      tag: ${{ steps.t.outputs.tag }}
-      sha_short: ${{ steps.t.outputs.sha_short }}
-      latest: ${{ steps.t.outputs.latest }}
+      tag: ${{ steps.v.outputs.tag }}
+      ensaio: ${{ steps.v.outputs.ensaio }}
+      sha: ${{ steps.s.outputs.sha }}
+      sha_short: ${{ steps.s.outputs.sha_short }}
+      version: ${{ steps.s.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
-      - name: Resolve exact vMAJOR.MINOR.PATCH
-        id: t
+      - name: Validate inputs before any use
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_ENSAIO: ${{ inputs.ensaio }}
+          CUT_TAG: ${{ needs.github-release.outputs.tag }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-          else
-            TAG="${{ needs.github-release.outputs.tag }}"
+          ENSAIO=false
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$INPUT_ENSAIO" = "true" ]; then
+            ENSAIO=true
           fi
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::refusing non-semver tag '$TAG' (want vMAJOR.MINOR.PATCH)"
-            exit 1
+          if [ "$ENSAIO" = "true" ]; then
+            if [ -n "$INPUT_TAG" ]; then
+              echo "::error::ensaio=true does not take a tag"
+              exit 1
+            fi
+            TAG=""
+          else
+            if [ "$EVENT" = "workflow_dispatch" ]; then
+              TAG="$INPUT_TAG"
+            elif [ "$REF_TYPE" = "tag" ]; then
+              TAG="$REF_NAME"
+            else
+              TAG="$CUT_TAG"
+            fi
+            if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::refusing non-semver tag (want vMAJOR.MINOR.PATCH)"
+              exit 1
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "sha_short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
-          echo "latest=true" >> "$GITHUB_OUTPUT"
+          echo "ensaio=$ENSAIO" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ (github.event_name == 'workflow_dispatch' && steps.v.outputs.tag != '') && format('refs/tags/{0}', steps.v.outputs.tag) || github.sha }}
+          persist-credentials: false
+      - name: Resolve commit
+        id: s
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          ENSAIO: ${{ steps.v.outputs.ensaio }}
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          SHORT="$(git rev-parse --short=7 HEAD)"
+          if [ "$ENSAIO" = "true" ]; then VERSION="ensaio-${SHORT}"; else VERSION="$TAG"; fi
+          {
+            echo "sha=$SHA"
+            echo "sha_short=$SHORT"
+            echo "version=$VERSION"
+          } >> "$GITHUB_OUTPUT"
+          echo "ensaio=$ENSAIO version=$VERSION sha=$SHA"
 
   # github-release is skipped on tag push / dispatch. Without always() the
   # implicit success() would skip every job downstream of it, transitively.
-  sensors:
+  build:
     needs: [resolve-tag]
     if: always() && !cancelled() && needs.resolve-tag.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
+          ref: ${{ needs.resolve-tag.outputs.sha }}
+          persist-credentials: false
       - name: contracts exist
         run: |
           test -f SPEC.md
           test -f ARCHITECTURE.md
           test -f harness/PROJECT.md
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -126,74 +177,24 @@ jobs:
           npm ci
           npm test
           npm run build
-      - name: Build console image
-        run: |
-          docker build -f platform/spa-nginx/Dockerfile \
-            --build-context spa=apps/console \
-            -t home-cloud-console:ci \
-            platform/spa-nginx
-      - name: Smoke spa-nginx
-        run: bash platform/spa-nginx/smoke.sh --skip-build --image home-cloud-console:ci --port 18082
-      - name: Trivy image scan (block CRITICAL)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: home-cloud-console:ci
-          format: table
-          severity: CRITICAL
-          exit-code: '1'
-          ignore-unfixed: true
-
-  publish:
-    needs: [resolve-tag, sensors]
-    if: always() && !cancelled() && needs.resolve-tag.result == 'success' && needs.sensors.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      digest: ${{ steps.verify.outputs.digest }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Login to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Tags
-        id: tags
-        env:
-          TAG: ${{ needs.resolve-tag.outputs.tag }}
-          SHA_SHORT: ${{ needs.resolve-tag.outputs.sha_short }}
-          LATEST: ${{ needs.resolve-tag.outputs.latest }}
-        run: |
-          set -euo pipefail
-          img="${REGISTRY}/${IMAGE_NAME}"
-          {
-            echo "${img}:${TAG}"
-            echo "${img}:sha-${SHA_SHORT}"
-            if [ "$LATEST" = "true" ]; then
-              echo "${img}:latest"
-            fi
-          } > /tmp/tags.txt
-          echo "list<<EOF" >> "$GITHUB_OUTPUT"
-          cat /tmp/tags.txt >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
-          echo "primary=${img}:${TAG}" >> "$GITHUB_OUTPUT"
-          cat /tmp/tags.txt
-      - name: Build and push linux/amd64
+      - name: Build and push by digest (linux/amd64, no tag)
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: platform/spa-nginx
           file: platform/spa-nginx/Dockerfile
           build-contexts: spa=apps/console
           platforms: linux/amd64
-          push: true
           provenance: false
-          tags: ${{ steps.tags.outputs.list }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
             VITE_ANALYTICS_URL=https://analytics.brenon.cloud
             VITE_ANALYTICS_WEBSITE_ID=3022cb3f-2a04-45e2-ad3f-d0926a01d544
@@ -201,24 +202,129 @@ jobs:
             org.opencontainers.image.title=home-cloud-console
             org.opencontainers.image.description=Member console SPA (nginx)
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ needs.resolve-tag.outputs.tag }}
+            org.opencontainers.image.revision=${{ needs.resolve-tag.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.resolve-tag.outputs.version }}
           cache-from: type=gha,scope=home-cloud-console
           cache-to: type=gha,mode=max,scope=home-cloud-console
-      - name: Verify digest in registry
-        id: verify
+      - name: Check digest
         env:
-          PRIMARY: ${{ steps.tags.outputs.primary }}
-          PUSHED: ${{ steps.push.outputs.digest }}
+          DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
-          if [[ ! "$PUSHED" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            echo "::error::publish produced no digest (got '${PUSHED}')"
+          if [[ ! "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::build produced no digest"
             exit 1
           fi
-          docker buildx imagetools inspect "$PRIMARY"
-          echo "digest=$PUSHED" >> "$GITHUB_OUTPUT"
-          echo "GHCR digest $PUSHED for $PRIMARY"
+          echo "built ${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+
+  verify:
+    needs: [resolve-tag, build]
+    if: always() && !cancelled() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.resolve-tag.outputs.sha }}
+          persist-credentials: false
+      - name: Login to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull built digest
+        id: ref
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          ref="${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          docker pull "$ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "testing $ref"
+      - name: Smoke spa-nginx (built digest)
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: bash platform/spa-nginx/smoke.sh --skip-build --image "$REF" --port 18082
+      - name: Trivy image scan (block CRITICAL, built digest)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.ref.outputs.ref }}
+          format: table
+          severity: CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+  promote:
+    needs: [resolve-tag, build, verify]
+    if: always() && !cancelled() && needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    outputs:
+      digest: ${{ steps.check.outputs.digest }}
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Re-PUT the exact manifest bytes under each tag. `imagetools create` would
+      # wrap a single manifest in a new index (new digest), so it is not used here.
+      - name: Tag the tested digest
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+          ENSAIO: ${{ needs.resolve-tag.outputs.ensaio }}
+          TAG: ${{ needs.resolve-tag.outputs.tag }}
+          SHA_SHORT: ${{ needs.resolve-tag.outputs.sha_short }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$ENSAIO" = "true" ]; then
+            tags=("ensaio-${SHA_SHORT}")
+          else
+            tags=("$TAG" "sha-${SHA_SHORT}" "latest")
+          fi
+          printf '%s\n' "${tags[@]}" > /tmp/tags.txt
+          api="https://${REGISTRY}/v2/${IMAGE_NAME}/manifests"
+          bearer="$(curl -fsS -u "${GH_ACTOR}:${GH_TOKEN}" \
+            "https://${REGISTRY}/token?scope=repository:${IMAGE_NAME}:pull,push" | jq -r .token)"
+          echo "::add-mask::${bearer}"
+          mt="application/vnd.oci.image.manifest.v1+json"
+          curl -fsS -H "Authorization: Bearer ${bearer}" -H "Accept: ${mt}" \
+            -o /tmp/manifest.json "${api}/${DIGEST}"
+          if [ "sha256:$(sha256sum /tmp/manifest.json | cut -d' ' -f1)" != "$DIGEST" ]; then
+            echo "::error::fetched manifest does not match ${DIGEST}"
+            exit 1
+          fi
+          for t in "${tags[@]}"; do
+            curl -fsS -X PUT -H "Authorization: Bearer ${bearer}" -H "Content-Type: ${mt}" \
+              --data-binary @/tmp/manifest.json "${api}/${t}"
+            echo "tagged ${REGISTRY}/${IMAGE_NAME}:${t}"
+          done
+      - name: Verify digest in registry
+        id: check
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          img="${REGISTRY}/${IMAGE_NAME}"
+          while read -r t; do
+            got="sha256:$(docker buildx imagetools inspect --raw "${img}:${t}" | sha256sum | cut -d' ' -f1)"
+            if [ "$got" != "$DIGEST" ]; then
+              echo "::error::${img}:${t} is ${got}, expected ${DIGEST}"
+              exit 1
+            fi
+            echo "GHCR ${img}:${t} -> ${got}"
+          done < /tmp/tags.txt
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
       - name: Package public for Portainer github-registry
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -231,13 +337,18 @@ jobs:
             || true
 
   webhook:
-    needs: [publish]
-    if: always() && !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.digest != ''
+    needs: [resolve-tag, promote]
+    if: |
+      always() && !cancelled() &&
+      needs.resolve-tag.outputs.ensaio == 'false' &&
+      needs.promote.result == 'success' && needs.promote.outputs.digest != ''
     runs-on: ubuntu-latest
+    permissions: {}
     steps:
       - name: POST Portainer webhook (stack brenon-console, after digest)
         env:
           PORTAINER_WEBHOOK_CONSOLE: ${{ secrets.PORTAINER_WEBHOOK_CONSOLE }}
+          DIGEST: ${{ needs.promote.outputs.digest }}
         run: |
           set -euo pipefail
           if [ -z "${PORTAINER_WEBHOOK_CONSOLE:-}" ]; then
@@ -246,4 +357,4 @@ jobs:
           fi
           # Cloudflare on portainer.brenon.cloud returns 1010 without a browser UA.
           curl -fsS -A "Mozilla/5.0" -X POST "$PORTAINER_WEBHOOK_CONSOLE"
-          echo "webhook posted after digest ${{ needs.publish.outputs.digest }}"
+          echo "webhook posted after digest ${DIGEST}"
