@@ -19,6 +19,8 @@ set -euo pipefail
 for v in PORTAINER_URL ENDPOINT_ID; do
   [ -n "${!v:-}" ] || { echo "falta $v no ambiente. Ex.: PORTAINER_URL=https://portainer.exemplo.com ENDPOINT_ID=1 $0" >&2; exit 2; }
 done
+# O token vai em header: recusa http antes de qualquer chamada de rede.
+case "$PORTAINER_URL" in https://?*) ;; *) echo "PORTAINER_URL precisa começar com https://" >&2; exit 2 ;; esac
 export PORTAINER_URL ENDPOINT_ID
 SECRETS="${SECRETS_DIR:-$HOME/.hermes/secrets}"
 for f in portainer.token umami-postgres.password; do
