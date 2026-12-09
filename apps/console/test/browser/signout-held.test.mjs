@@ -16,6 +16,7 @@ const RUNS = 20
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const shell = (page) => page.locator('#console-main')
 const signIn = (page) => page.getByRole('button', { name: 'Sign in', exact: true })
+const spinner = (page) => page.locator('.animate-spin')
 const pending = (page) => page.evaluate((name) => localStorage.getItem(name), PENDING)
 
 /** Provedor com sessão viva: sem `prompt=login`, devolve na hora ao console com um código. */
@@ -51,6 +52,7 @@ async function assertBarred(page, net) {
   await sleep(300)
   assert.equal(await shell(page).count(), 0, 'sem a conta na tela')
   assert.equal(net.count('authorize'), 0, 'nenhuma ida ao provedor sem clique')
+  assert.equal(await spinner(page).count(), 0, 'a tela de saída espera o clique, sem indicador')
 }
 
 /** Saída ainda antes do provedor: a carga nova retoma a saída. Depois dele: tela de entrar. */
@@ -142,3 +144,14 @@ for (const reply of ['access_denied', 'login_required']) {
     assert.equal(n.count('token'), 0)
   }))
 }
+
+test('a tela de saída não mostra o indicador; o clique em entrar o traz de volta', () => member(async (page, n) => {
+  await signOut(page)
+  await page.goto(`${app.origin}/account`)
+  await assertBarred(page, n)
+  n.replies.discovery = () => 'hang'
+  await signIn(page).click()
+  await page.getByText('Signing in with your house identity…').waitFor()
+  assert.equal(await spinner(page).count(), 1)
+  assert.equal(await signIn(page).count(), 0)
+}))
