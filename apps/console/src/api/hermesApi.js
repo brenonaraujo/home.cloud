@@ -1,4 +1,4 @@
-import { safeLink } from '../config/safe-link.mjs'
+import { panelLink } from '../config/safe-link.mjs'
 
 const BASE = 'https://control.brenon.cloud'
 
@@ -173,8 +173,8 @@ export function retainLiveInstance(current, next, catalogOk) {
 /** A refused explicit tuiUrl yields '' (no iframe), never the hostname fallback. */
 export function hermesTuiUrl(instance) {
   const explicit = String(instance?.tuiUrl || '').trim()
-  if (explicit) return safeLink(explicit)
+  if (explicit) return panelLink(explicit)
   const host = String(instance?.hostname || '').trim()
   if (!host) return ''
-  return safeLink(`https://${host}/hermes/tui`)
+  return panelLink(`https://${host}/hermes/tui`)
 }
