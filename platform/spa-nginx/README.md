@@ -9,6 +9,7 @@ Not a product. Workloads stay in their own repos and copy the rite (`docs/add-a-
 - Multi-stage: Node 22 builds the Vite SPA; runtime is `nginxinc/nginx-unprivileged`.
 - Listen **8080** (non-root). Health `GET /health` → `200` + `ok`.
 - Client-side routes: `try_files` → `index.html` (no server 404).
+- Security headers in `nginx/security-headers.conf`, included in the `server` and in every `location` (nginx does not inherit `add_header`). CSP enforces only `frame-ancestors 'self'`; the rest is `Content-Security-Policy-Report-Only`. `index.html` is `no-cache`. Base images pinned by digest.
 - Process in **foreground** (`daemon off`). Access/error logs on stdout/stderr of the image.
 - Same image for local smoke and later Swarm (#5). Do not apply this image to the lab in #4.
 
