@@ -6,9 +6,9 @@ import {
   enrollmentContinueUri,
   identityFailureKind,
   isLiveOidc,
+  offlineUser,
   oidcSettings,
   postLogoutRedirectUri,
-  PREVIEW_USER,
   PROVIDER_TIMEOUT_MS
 } from '../config/auth.js'
 import { profileGroups, profileName } from '../config/auth-profile.mjs'
@@ -54,8 +54,8 @@ export const useAuthStore = defineStore('auth', () => {
   const idToken = computed(() => user.value?.id_token || '')
   const groups = computed(() => profileGroups(user.value?.profile))
 
-  function enterPreview() {
-    user.value = PREVIEW_USER
+  function enterOffline() {
+    user.value = offlineUser()
     ready.value = true
   }
 
@@ -68,7 +68,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function hydrate() {
     error.value = null
-    if (!isLiveOidc()) return enterPreview()
+    if (!isLiveOidc()) return enterOffline()
     if (resumeSignOut()) return
     try {
       user.value = await storedUser()
@@ -98,7 +98,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(returnTo = PATHS.overview) {
-    if (!isLiveOidc()) return enterPreview()
+    if (!isLiveOidc()) return enterOffline()
     if (attempt || leaving.value) return
     destination = safeReturnTo(returnTo)
     const { signal } = (attempt = new AbortController())
@@ -129,14 +129,14 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function signup() {
-    if (!isLiveOidc()) return enterPreview()
+    if (!isLiveOidc()) return enterOffline()
     const next = encodeURIComponent(enrollmentContinueUri())
     window.location.href = `${ENROLLMENT_FLOW}?next=${next}`
   }
 
   async function completeLogin() {
     if (!isLiveOidc()) {
-      enterPreview()
+      enterOffline()
       return PATHS.overview
     }
     if (leaving.value) throw new Error('interrupted')

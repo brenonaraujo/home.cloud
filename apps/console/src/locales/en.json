@@ -392,7 +392,8 @@
     "notCompleted": "Sign-in was not completed.",
     "retry": "Try signing in again",
     "signedOut": "You signed out of the console.",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "unconfigured": "Sign-in is not configured for this address."
   },
   "bc": {
     "newTab": "(opens in a new tab)",

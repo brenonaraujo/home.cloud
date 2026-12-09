@@ -9,9 +9,12 @@ import {
   AUTH_CONTINUE_PATH,
   AUTH_ISSUER,
   SITE_CLIENT_ID,
+  PREVIEW_USER,
   SITE_HOME,
+  authMode,
   identityFailureKind,
   isLiveOidc,
+  offlineUser,
   oidcSettings,
   postLogoutRedirectUri
 } from '../src/config/auth.js'
@@ -28,13 +31,23 @@ describe('OIDC client console is not the site client', () => {
     assert.doesNotMatch(AUTH_ISSUER, /\/application\/o\/home\//)
   })
 
-  it('keeps preview off live OIDC and turns it on for the public console host', () => {
-    assert.equal(isLiveOidc({}, ''), false)
-    assert.equal(isLiveOidc({}, 'localhost'), false)
-    assert.equal(isLiveOidc({}, 'brenon.cloud'), false)
+  it('has three modes: live, preview only on request, unconfigured elsewhere', () => {
+    assert.equal(authMode({}, ''), 'unconfigured')
+    assert.equal(authMode({}, 'localhost'), 'unconfigured')
+    assert.equal(authMode({}, 'brenon.cloud'), 'unconfigured')
+    assert.equal(authMode({}, 'console.brenon.cloud'), 'live')
+    assert.equal(authMode({ VITE_OIDC_LIVE: '1' }, 'localhost'), 'live')
+    assert.equal(authMode({ VITE_OIDC_LIVE: '0' }, 'localhost'), 'preview')
+    assert.equal(authMode({ VITE_OIDC_LIVE: '0' }, 'console.brenon.cloud'), 'preview')
+    assert.equal(authMode({ VITE_OIDC_LIVE: 'yes' }, 'localhost'), 'unconfigured')
     assert.equal(isLiveOidc({}, 'console.brenon.cloud'), true)
-    assert.equal(isLiveOidc({ VITE_OIDC_LIVE: '1' }, 'localhost'), true)
-    assert.equal(isLiveOidc({ VITE_OIDC_LIVE: '0' }, 'console.brenon.cloud'), false)
+    assert.equal(isLiveOidc({}, 'localhost'), false)
+  })
+
+  it('hands the fixture session only to preview', () => {
+    assert.equal(offlineUser('preview'), PREVIEW_USER)
+    assert.equal(offlineUser('unconfigured'), null)
+    assert.equal(offlineUser('live'), null)
   })
 
   it('logs out to the company site, never an empty console shell', () => {

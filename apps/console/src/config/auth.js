@@ -14,11 +14,20 @@ export const PROVIDER_TIMEOUT_MS = PROVIDER_TIMEOUT_SECONDS * 1000
 
 const FAILURES = new Set(['login_new', 'interrupted', 'session'])
 
-export function isLiveOidc(env = import.meta.env || {}, hostname = liveHostname()) {
-  if (env.VITE_OIDC_LIVE === '0') return false
-  if (env.VITE_OIDC_LIVE === '1') return true
-  return hostname === LIVE_HOSTNAME
+/**
+ * `live`: login real. `preview`: sessão fixture, só com VITE_OIDC_LIVE=0.
+ * `unconfigured`: sem a variável e fora de console.brenon.cloud; nenhuma rota abre.
+ */
+export function authMode(env = import.meta.env || {}, hostname = liveHostname()) {
+  if (env.VITE_OIDC_LIVE === '0') return 'preview'
+  if (env.VITE_OIDC_LIVE === '1') return 'live'
+  return hostname === LIVE_HOSTNAME ? 'live' : 'unconfigured'
 }
+
+export const isLiveOidc = (...args) => authMode(...args) === 'live'
+
+/** Sessão de quem não passa pelo provedor: a fixture no preview, nenhuma fora dele. */
+export const offlineUser = (mode = authMode()) => (mode === 'preview' ? PREVIEW_USER : null)
 
 function liveHostname() {
   if (typeof window === 'undefined') return ''

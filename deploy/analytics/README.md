@@ -49,7 +49,13 @@ nele.
 
 ## Nascer ou mudar a stack
 
+Os dois scripts leem do ambiente, sem valor padrão, o endereço do
+Portainer e o endpoint do Swarm. Sem eles, saem com código 2 e dizem
+qual variável falta, antes de qualquer chamada de rede.
+
 ```bash
+export PORTAINER_URL=https://portainer.exemplo.com   # hostname público (TLS verificado)
+export ENDPOINT_ID=1                                 # endpoint do Swarm no Portainer
 deploy/analytics/create-stack.sh            # cria (uma vez)
 UPDATE=1 deploy/analytics/create-stack.sh   # reaplica o stack.yml
 ```
@@ -64,6 +70,7 @@ Ninguém a digita. `set-admin-password.sh` gera a senha (uma vez, em
 one-off do Swarm, e a `bridge` a recebe pelo ambiente da stack.
 
 ```bash
+# PORTAINER_URL e ENDPOINT_ID no ambiente, como acima
 deploy/analytics/set-admin-password.sh
 UPDATE=1 deploy/analytics/create-stack.sh
 ```
