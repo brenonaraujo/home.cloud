@@ -35,14 +35,12 @@ ENV VITE_ANALYTICS_WEBSITE_ID=$VITE_ANALYTICS_WEBSITE_ID
 ENV NODE_ENV=production
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
+FROM nginx/nginx-unprivileged:1.30-alpine@sha256:6d0c064fead7c19190cfaefb10a39281936be40cf2420da36596c74b4ebd82fd
 
 USER root
-# CVE-2026-31789: nginx-unprivileged:1.27-alpine ships openssl 3.3.3-r0.
-# Trivy CRITICAL gate requires 3.3.7-r0 (libcrypto3 + libssl3). Do not drop the gate.
-# CVE-2026-111497: brotli-libs 1.1.0-r2 (OOB write in decoder); fixed in 1.1.1-r0.
+# Atualiza os pacotes da base no build.
 RUN apk add --no-cache wget \
-    && apk upgrade --no-cache libcrypto3 libssl3 brotli-libs \
+    && apk upgrade --no-cache \
     && rm -rf /var/cache/apk/*
 
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
