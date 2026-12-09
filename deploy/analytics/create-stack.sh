@@ -10,13 +10,18 @@
 #   ~/.hermes/secrets/umami-sso-cookie.secret  segredo do cookie do oauth2-proxy
 #   ~/.hermes/secrets/umami-admin.password     senha de máquina do admin (set-admin-password.sh)
 #
-# Uso: deploy/analytics/create-stack.sh            cria (uma vez)
-#      UPDATE=1 deploy/analytics/create-stack.sh   reaplica o stack.yml
+# Do ambiente, sem padrão: PORTAINER_URL (hostname público, TLS verificado)
+# e ENDPOINT_ID (endpoint do Swarm no Portainer).
+#
+# Uso: PORTAINER_URL=... ENDPOINT_ID=... deploy/analytics/create-stack.sh            cria (uma vez)
+#      UPDATE=1 PORTAINER_URL=... ENDPOINT_ID=... deploy/analytics/create-stack.sh   reaplica o stack.yml
 set -euo pipefail
 
+for v in PORTAINER_URL ENDPOINT_ID; do
+  [ -n "${!v:-}" ] || { echo "falta $v no ambiente. Ex.: PORTAINER_URL=https://portainer.exemplo.com ENDPOINT_ID=1 $0" >&2; exit 2; }
+done
+export PORTAINER_URL ENDPOINT_ID
 SECRETS="${SECRETS_DIR:-$HOME/.hermes/secrets}"
-export PORTAINER_URL="${PORTAINER_URL:-https://portainer.brenon.cloud}"
-export ENDPOINT_ID="${ENDPOINT_ID:-3}"
 export STACK_FILE SECRETS UPDATE="${UPDATE:-0}"
 STACK_FILE="$(cd "$(dirname "$0")" && pwd)/stack.yml"
 

@@ -12,21 +12,30 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 
 // *.localhost é contexto seguro (o PKCE precisa) e não cai no filtro de host local do analytics.
 const HOST = 'console.localhost'
-const ISOLATED = `MAP ${HOST} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`
+const isolated = (host) => `MAP ${host} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`
 
+// `live: null` é o build de release: sem VITE_OIDC_LIVE, o host decide.
 async function buildApp(live) {
   const outDir = await mkdtemp(join(tmpdir(), 'console-browser-'))
-  process.env.VITE_OIDC_LIVE = live ? '1' : '0'
+  if (live === null) delete process.env.VITE_OIDC_LIVE
+  else process.env.VITE_OIDC_LIVE = live ? '1' : '0'
   process.env.VITE_ANALYTICS_URL = 'https://analytics.test'
   process.env.VITE_ANALYTICS_WEBSITE_ID = 'test-site'
   await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } })
   return outDir
 }
 
-export async function startApp({ live = true } = {}) {
+/** Fora de *.localhost o Chrome precisa ser avisado de que a origem de teste vale como segura (PKCE). */
+function chromeArgs(host, origin) {
+  const args = [`--host-resolver-rules=${isolated(host)}`]
+  if (!host.endsWith('.localhost')) args.push(`--unsafely-treat-insecure-origin-as-secure=${origin}`)
+  return args
+}
+
+export async function startApp({ live = true, host = HOST } = {}) {
   const outDir = await buildApp(live)
-  const server = await preview({ root, logLevel: 'error', build: { outDir }, preview: { host: '127.0.0.1', port: 4190 } })
-  const origin = `http://${HOST}:${server.httpServer.address().port}`
+  const server = await preview({ root, logLevel: 'error', build: { outDir }, preview: { host: '127.0.0.1', port: 4190, allowedHosts: [host] } })
+  const origin = `http://${host}:${server.httpServer.address().port}`
   async function stop(browser) {
     await browser?.close()
     server.httpServer.closeAllConnections()
@@ -34,7 +43,7 @@ export async function startApp({ live = true } = {}) {
     await rm(outDir, { recursive: true, force: true })
   }
   try {
-    const browser = await chromium.launch({ channel: 'chrome', args: [`--host-resolver-rules=${ISOLATED}`] })
+    const browser = await chromium.launch({ channel: 'chrome', args: chromeArgs(host, origin) })
     return { origin, browser, stop: () => stop(browser) }
   } catch (err) {
     await stop()

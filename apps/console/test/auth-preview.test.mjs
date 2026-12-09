@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { isLiveOidc, SITE_HOME, postLogoutRedirectUri } from '../src/config/auth.js'
+import { authMode, isLiveOidc, SITE_HOME, postLogoutRedirectUri } from '../src/config/auth.js'
 
 describe('preview auth', () => {
-  it('does not enable live OIDC in node tests', () => {
+  it('does not enable live OIDC nor preview in node tests without the variable', () => {
     assert.equal(isLiveOidc(), false)
+    assert.equal(authMode(), 'unconfigured')
   })
 
   it('logs out to the company site, not the console apex', () => {

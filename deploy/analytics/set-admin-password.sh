@@ -11,9 +11,15 @@
 # Trocar a senha: apagar o arquivo, rodar este script e reaplicar a stack
 # (UPDATE=1 create-stack.sh). As sessões abertas caem na troca.
 #
-# Uso: deploy/analytics/set-admin-password.sh
+# Do ambiente, sem padrão, como no create-stack.sh: PORTAINER_URL e ENDPOINT_ID.
+#
+# Uso: PORTAINER_URL=... ENDPOINT_ID=... deploy/analytics/set-admin-password.sh
 set -euo pipefail
 
+for v in PORTAINER_URL ENDPOINT_ID; do
+  [ -n "${!v:-}" ] || { echo "falta $v no ambiente. Ex.: PORTAINER_URL=https://portainer.exemplo.com ENDPOINT_ID=1 $0" >&2; exit 2; }
+done
+export PORTAINER_URL ENDPOINT_ID
 SECRETS="${SECRETS_DIR:-$HOME/.hermes/secrets}"
 for f in portainer.token umami-postgres.password; do
   [ -s "$SECRETS/$f" ] || { echo "faltando: $SECRETS/$f" >&2; exit 1; }
@@ -41,7 +47,7 @@ socket.getaddrinfo = lambda h, p, f=0, *a, **k: _gai(h, p, socket.AF_INET, *a, *
 secrets = Path(os.environ["SECRETS"])
 token = (secrets / "portainer.token").read_text().strip()
 pgpass = (secrets / "umami-postgres.password").read_text().strip()
-base = "https://portainer.brenon.cloud/api/endpoints/3/docker"
+base = f'{os.environ["PORTAINER_URL"].rstrip("/")}/api/endpoints/{os.environ["ENDPOINT_ID"]}/docker'
 # O hash bcrypt só tem [./A-Za-z0-9$]: não precisa de escape no SQL.
 sql = f"""update "user" set password='{os.environ["HASH"]}', updated_at=now() where username='admin'"""
 
