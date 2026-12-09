@@ -275,23 +275,39 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Re-PUT the exact manifest bytes under each tag. `imagetools create` would
+      # wrap a single manifest in a new index (new digest), so it is not used here.
       - name: Tag the tested digest
         env:
           DIGEST: ${{ needs.build.outputs.digest }}
           ENSAIO: ${{ needs.resolve-tag.outputs.ensaio }}
           TAG: ${{ needs.resolve-tag.outputs.tag }}
           SHA_SHORT: ${{ needs.resolve-tag.outputs.sha_short }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          img="${REGISTRY}/${IMAGE_NAME}"
           if [ "$ENSAIO" = "true" ]; then
             tags=("ensaio-${SHA_SHORT}")
           else
             tags=("$TAG" "sha-${SHA_SHORT}" "latest")
           fi
           printf '%s\n' "${tags[@]}" > /tmp/tags.txt
+          api="https://${REGISTRY}/v2/${IMAGE_NAME}/manifests"
+          bearer="$(curl -fsS -u "${GH_ACTOR}:${GH_TOKEN}" \
+            "https://${REGISTRY}/token?scope=repository:${IMAGE_NAME}:pull,push" | jq -r .token)"
+          echo "::add-mask::${bearer}"
+          mt="application/vnd.oci.image.manifest.v1+json"
+          curl -fsS -H "Authorization: Bearer ${bearer}" -H "Accept: ${mt}" \
+            -o /tmp/manifest.json "${api}/${DIGEST}"
+          if [ "sha256:$(sha256sum /tmp/manifest.json | cut -d' ' -f1)" != "$DIGEST" ]; then
+            echo "::error::fetched manifest does not match ${DIGEST}"
+            exit 1
+          fi
           for t in "${tags[@]}"; do
-            docker buildx imagetools create -t "${img}:${t}" "${img}@${DIGEST}"
+            curl -fsS -X PUT -H "Authorization: Bearer ${bearer}" -H "Content-Type: ${mt}" \
+              --data-binary @/tmp/manifest.json "${api}/${t}"
+            echo "tagged ${REGISTRY}/${IMAGE_NAME}:${t}"
           done
       - name: Verify digest in registry
         id: check
