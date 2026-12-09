@@ -1,6 +1,6 @@
-import { normalizeCatalogService } from '../config/console-acl.mjs'
+import { CONTROL_URL, normalizeCatalogService } from '../config/console-acl.mjs'
 
-export const CONSOLE_CATALOG_URL = 'https://control.brenon.cloud/api/v1/catalog'
+export const CONSOLE_CATALOG_URL = `${CONTROL_URL}/api/v1/catalog`
 
 export async function fetchLiveCatalog() {
   const response = await fetch(CONSOLE_CATALOG_URL, {

@@ -18,6 +18,19 @@ Shell do membro. Control plane UI extraído de `brenon.cloud` (F1.1 / issue #3).
 
 O build de release não define a variável. `npm run dev` sem `.env` mostra `unconfigured`; para o preview local, `cp .env.example .env`.
 
+### Instalação (provedor e control)
+
+`src/config/login-env.mjs` lê quatro variáveis no build. Elas formam um conjunto:
+
+| Variável | Padrão (nenhuma definida) | Formato |
+|----------|---------------------------|---------|
+| `VITE_OIDC_ISSUER` | `https://auth.brenon.cloud/application/o/console/` | `https://`, sem usuário, query nem fragmento |
+| `VITE_OIDC_CLIENT_ID` | `console` | letras, dígitos, `.`, `_`, `-` (até 128) |
+| `VITE_OIDC_LIVE_HOST` | `console.brenon.cloud` | hostname puro, minúsculo, sem porta |
+| `VITE_CONTROL_URL` | `https://control.brenon.cloud` | só a origem `https://` (sem `/` no fim) |
+
+Variável vazia conta como ausente. Se nenhuma for definida, valem os padrões acima, que são os de produção. Se só uma parte for definida, ou se algum valor for malformado, o login fica `unconfigured`, mesmo com `VITE_OIDC_LIVE=1`: um padrão de produção nunca completa a configuração de outra instalação. Com outro issuer, o cadastro (`signup`) não leva ao fluxo do lab. Detalhes e limites em [docs/self-hosting.md](../../docs/self-hosting.md).
+
 ## Local
 
 Node 22 ou mais novo (`engines` no `package.json`). O CI usa Node 22.

@@ -1,6 +1,5 @@
+import { CONTROL_URL as BASE } from '../config/console-acl.mjs'
 import { PLANS } from '../config/console-plans.mjs'
-
-const BASE = 'https://control.brenon.cloud'
 
 async function readJSON(res) {
   const text = await res.text()

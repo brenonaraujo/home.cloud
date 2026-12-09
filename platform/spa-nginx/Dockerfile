@@ -32,6 +32,20 @@ ARG VITE_ANALYTICS_URL=
 ARG VITE_ANALYTICS_WEBSITE_ID=
 ENV VITE_ANALYTICS_URL=$VITE_ANALYTICS_URL
 ENV VITE_ANALYTICS_WEBSITE_ID=$VITE_ANALYTICS_WEBSITE_ID
+# Login e control. Vazios = os padrões no código (apps/console/src/config/login-env.mjs),
+# que são os de console.brenon.cloud. Outra instalação passa as quatro de
+# issuer/client/host/control juntas; conjunto incompleto ou malformado = "login não configurado".
+# VITE_OIDC_LIVE vazio deixa o host decidir. Nenhuma delas é segredo: vão para o bundle.
+ARG VITE_OIDC_LIVE=
+ARG VITE_OIDC_ISSUER=
+ARG VITE_OIDC_CLIENT_ID=
+ARG VITE_OIDC_LIVE_HOST=
+ARG VITE_CONTROL_URL=
+ENV VITE_OIDC_LIVE=$VITE_OIDC_LIVE
+ENV VITE_OIDC_ISSUER=$VITE_OIDC_ISSUER
+ENV VITE_OIDC_CLIENT_ID=$VITE_OIDC_CLIENT_ID
+ENV VITE_OIDC_LIVE_HOST=$VITE_OIDC_LIVE_HOST
+ENV VITE_CONTROL_URL=$VITE_CONTROL_URL
 ENV NODE_ENV=production
 RUN npm run build
 

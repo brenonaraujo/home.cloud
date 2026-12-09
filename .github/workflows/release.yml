@@ -196,6 +196,8 @@ jobs:
           platforms: linux/amd64
           provenance: false
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          # Sem build-arg de login (VITE_OIDC_*, VITE_CONTROL_URL): vazios, o código usa
+          # os padrões de console.brenon.cloud (apps/console/src/config/login-env.mjs).
           build-args: |
             VITE_ANALYTICS_URL=https://analytics.brenon.cloud
             VITE_ANALYTICS_WEBSITE_ID=3022cb3f-2a04-45e2-ad3f-d0926a01d544

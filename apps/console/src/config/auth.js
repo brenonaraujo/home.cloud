@@ -1,13 +1,18 @@
 import { SITE_HOME } from './console-paths.mjs'
+import { LOGIN, LOGIN_DEFAULTS, loginModeVar, resolveLoginEnv } from './login-env.mjs'
 
-export const AUTH_ISSUER = 'https://auth.brenon.cloud/application/o/console/'
-export const AUTH_CLIENT_ID = 'console'
+export const AUTH_ISSUER = LOGIN.issuer
+export const AUTH_CLIENT_ID = LOGIN.clientId
 export const SITE_CLIENT_ID = 'brenon-cloud'
 export const AUTH_CALLBACK_PATH = '/auth/callback'
 export const AUTH_CONTINUE_PATH = '/auth/continue'
-export const ENROLLMENT_FLOW = 'https://auth.brenon.cloud/if/flow/bankdefi-enrollment-flow/'
-export const LIVE_HOSTNAME = 'console.brenon.cloud'
+export const LIVE_HOSTNAME = LOGIN.liveHost
 export { SITE_HOME }
+
+/** O fluxo de cadastro é do provedor do lab: outra instalação fica sem ele. */
+export const enrollmentFlow = (issuer = AUTH_ISSUER) =>
+  issuer === LOGIN_DEFAULTS.issuer ? 'https://auth.brenon.cloud/if/flow/bankdefi-enrollment-flow/' : ''
+export const ENROLLMENT_FLOW = enrollmentFlow()
 
 export const PROVIDER_TIMEOUT_SECONDS = 10
 export const PROVIDER_TIMEOUT_MS = PROVIDER_TIMEOUT_SECONDS * 1000
@@ -16,12 +21,15 @@ const FAILURES = new Set(['login_new', 'interrupted', 'session'])
 
 /**
  * `live`: login real. `preview`: sessão fixture, só com VITE_OIDC_LIVE=0.
- * `unconfigured`: sem a variável e fora de console.brenon.cloud; nenhuma rota abre.
+ * `unconfigured`: sem a variável e fora do host live, ou configuração de login
+ * incompleta ou malformada (login-env.mjs); nenhuma rota abre.
  */
 export function authMode(env = import.meta.env || {}, hostname = liveHostname()) {
-  if (env.VITE_OIDC_LIVE === '0') return 'preview'
-  if (env.VITE_OIDC_LIVE === '1') return 'live'
-  return hostname === LIVE_HOSTNAME ? 'live' : 'unconfigured'
+  const login = resolveLoginEnv(env)
+  const mode = loginModeVar(env)
+  if (!login.ok || mode === 'invalid') return 'unconfigured'
+  if (mode !== 'host') return mode
+  return hostname === login.liveHost ? 'live' : 'unconfigured'
 }
 
 export const isLiveOidc = (...args) => authMode(...args) === 'live'

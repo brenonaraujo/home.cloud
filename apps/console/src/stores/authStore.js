@@ -129,7 +129,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function signup() {
-    if (!isLiveOidc()) return enterOffline()
+    if (!isLiveOidc() || !ENROLLMENT_FLOW) return enterOffline()
     const next = encodeURIComponent(enrollmentContinueUri())
     window.location.href = `${ENROLLMENT_FLOW}?next=${next}`
   }

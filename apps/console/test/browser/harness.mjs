@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { build, preview } from 'vite'
+import { buildEnv, LAB } from './instance.mjs'
 import { mockNetwork } from './network.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -15,10 +16,15 @@ const HOST = 'console.localhost'
 const isolated = (host) => `MAP ${host} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`
 
 // `live: null` é o build de release: sem VITE_OIDC_LIVE, o host decide.
-async function buildApp(live) {
+// Sem `instance` é o build do lab: nenhuma variável de login.
+async function buildApp(live, instance) {
   const outDir = await mkdtemp(join(tmpdir(), 'console-browser-'))
   if (live === null) delete process.env.VITE_OIDC_LIVE
   else process.env.VITE_OIDC_LIVE = live ? '1' : '0'
+  for (const [name, value] of Object.entries(buildEnv(instance || {}))) {
+    if (instance) process.env[name] = value
+    else delete process.env[name]
+  }
   process.env.VITE_ANALYTICS_URL = 'https://analytics.test'
   process.env.VITE_ANALYTICS_WEBSITE_ID = 'test-site'
   await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } })
@@ -32,8 +38,8 @@ function chromeArgs(host, origin) {
   return args
 }
 
-export async function startApp({ live = true, host = HOST } = {}) {
-  const outDir = await buildApp(live)
+export async function startApp({ live = true, host = HOST, instance = null } = {}) {
+  const outDir = await buildApp(live, instance)
   const server = await preview({ root, logLevel: 'error', build: { outDir }, preview: { host: '127.0.0.1', port: 4190, allowedHosts: [host] } })
   const origin = `http://${host}:${server.httpServer.address().port}`
   async function stop(browser) {
@@ -44,7 +50,7 @@ export async function startApp({ live = true, host = HOST } = {}) {
   }
   try {
     const browser = await chromium.launch({ channel: 'chrome', args: chromeArgs(host, origin) })
-    return { origin, browser, stop: () => stop(browser) }
+    return { origin, browser, instance: instance || LAB, stop: () => stop(browser) }
   } catch (err) {
     await stop()
     throw err
@@ -57,7 +63,7 @@ export async function withPage(app, options, run) {
   const context = await app.browser.newContext({
     locale: 'en-US', viewport: { width: 375, height: 812 }, serviceWorkers: 'block', ...contextOptions
   })
-  const net = await mockNetwork(context, app.origin, network)
+  const net = await mockNetwork(context, app.origin, network, app.instance)
   const logs = []
   if (session) await context.addInitScript(seedSession, { origin: app.origin, ...session })
   const page = await context.newPage()
