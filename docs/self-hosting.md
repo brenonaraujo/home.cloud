@@ -18,17 +18,27 @@ docker build -f platform/spa-nginx/Dockerfile \
   --build-context spa=apps/console \
   --build-arg VITE_ANALYTICS_URL=https://analytics.example.test \
   --build-arg VITE_ANALYTICS_WEBSITE_ID="00000000-0000-0000-0000-000000000000" \
+  --build-arg VITE_OIDC_ISSUER=https://auth.example.test/application/o/console/ \
+  --build-arg VITE_OIDC_CLIENT_ID=console \
+  --build-arg VITE_OIDC_LIVE_HOST=console.example.test \
+  --build-arg VITE_CONTROL_URL=https://control.example.test \
   -t console:local \
   platform/spa-nginx
 ```
 
 O Vite grava as variáveis `VITE_*` no bundle durante o build. Trocar o
-valor depois exige um build novo.
+valor depois exige um build novo. Nenhuma delas pode carregar segredo:
+tudo o que vai no bundle fica público.
 
 | Variável | Onde no código | Efeito |
 |----------|----------------|--------|
 | `VITE_ANALYTICS_URL` | `platform/spa-nginx/Dockerfile` (build-arg), `apps/console/src/analytics.js` | Base do Umami (`<url>/script.js`). Precisa começar com `http://` ou `https://`. |
 | `VITE_ANALYTICS_WEBSITE_ID` | idem | Website ID no Umami. |
+| `VITE_OIDC_LIVE` | `platform/spa-nginx/Dockerfile` (build-arg), `apps/console/src/config/auth.js` | Modo de login (seção 2). |
+| `VITE_OIDC_ISSUER` | `platform/spa-nginx/Dockerfile` (build-arg), `apps/console/src/config/login-env.mjs` | Issuer OIDC. `https://`, sem usuário, query nem fragmento. |
+| `VITE_OIDC_CLIENT_ID` | idem | Client OIDC público do console. Letras, dígitos, `.`, `_` e `-`, até 128 caracteres. |
+| `VITE_OIDC_LIVE_HOST` | idem | Hostname onde o login liga sem `VITE_OIDC_LIVE`. Hostname puro, minúsculo, sem porta nem esquema. |
+| `VITE_CONTROL_URL` | idem | Origem do control plane (catálogo, billing, Hermes). Só `https://<host>[:porta]`, sem caminho nem `/` no fim. |
 
 Qualquer uma das duas vazia desliga a medição. O build local e o smoke
 da CI não as recebem. Mesmo ligada, a medição não conta `localhost`, quem
@@ -43,27 +53,56 @@ função `authMode`):
 |-------|------|--------|
 | `1` | `live` | login real com o provedor OIDC |
 | `0` | `preview` | sessão fixture, sem provedor; só para desenvolvimento |
-| ausente | `live` só em `console.brenon.cloud`; `unconfigured` em qualquer outro endereço | `unconfigured` não abre nenhuma rota e mostra que o login não está configurado |
+| ausente ou vazio | `live` só no host live (`VITE_OIDC_LIVE_HOST`, padrão `console.brenon.cloud`); `unconfigured` em qualquer outro endereço | `unconfigured` não abre nenhuma rota e mostra que o login não está configurado |
 
-Qualquer outro valor (por exemplo `yes`) também resulta em `unconfigured`.
+Qualquer outro valor (por exemplo `yes`) resulta em `unconfigured`, também
+no host live.
+
+### Provedor e control
+
+`VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID`, `VITE_OIDC_LIVE_HOST` e
+`VITE_CONTROL_URL` formam um conjunto (`apps/console/src/config/login-env.mjs`):
+
+| Conjunto no build | Resultado |
+|-------------------|-----------|
+| nenhuma definida (ausentes ou vazias) | padrões de `console.brenon.cloud`: issuer `https://auth.brenon.cloud/application/o/console/`, client `console`, host live `console.brenon.cloud`, control `https://control.brenon.cloud` |
+| as quatro definidas e bem formadas | os valores dados |
+| só uma parte definida | `unconfigured`; os que faltam não herdam o padrão |
+| alguma malformada (formato na tabela da seção 1) | `unconfigured` |
+
+`unconfigured` vale mesmo com `VITE_OIDC_LIVE=1` ou `0`. Um valor
+definido nunca cai no padrão de produção, e o console não manda login nem
+fetch para ele. O build não falha: o erro aparece em runtime como "login
+não configurado".
 
 Pontos desta versão:
 
-- O `Dockerfile` não declara `VITE_OIDC_LIVE` como build-arg e não copia
-  `.env`. A imagem sai sem a variável: fora de `console.brenon.cloud` ela
-  mostra "login não configurado".
+- O `Dockerfile` declara as cinco variáveis de login como build-arg,
+  vazias. A imagem publicada não recebe nenhuma: usa os padrões e se
+  comporta como antes em `console.brenon.cloud`. O `Dockerfile` não copia
+  `.env`.
 - Para desenvolvimento local, `cp apps/console/.env.example apps/console/.env`
   liga o `preview` (`npm run dev`).
-- O cliente OIDC é **fixo nesta versão** (`apps/console/src/config/auth.js`):
-  issuer `https://auth.brenon.cloud/application/o/console/`, client
-  `console`, fluxo de cadastro e hostname live `console.brenon.cloud`. O
-  `redirect_uri` usa a origem do navegador mais `/auth/callback`. Usar
-  outro provedor exige mudar essas constantes.
-- A URL do control plane também é **fixa nesta versão**
-  (`https://control.brenon.cloud`): constante `BASE` em
-  `apps/console/src/api/billingApi.js` e `apps/console/src/api/hermesApi.js`,
-  e `CONSOLE_CATALOG_URL` em `apps/console/src/api/consoleCatalogApi.js`.
-  Sem acesso a ela, o catálogo cai no fallback offline.
+- Os valores vêm só do build (`import.meta.env`), nunca de query,
+  storage ou resposta de rede.
+- O `redirect_uri` usa a origem do navegador mais `/auth/callback`; o
+  client no provedor precisa aceitá-lo. O `post_logout_redirect_uri` é o
+  site `https://brenon.cloud/` (ver abaixo).
+- Sem acesso ao control, o catálogo cai no fallback offline.
+
+Continuam **fixos nesta versão**:
+
+- O fluxo de cadastro (`ENROLLMENT_FLOW` em
+  `apps/console/src/config/auth.js`) é o do provedor do lab, em
+  `auth.brenon.cloud`. Com outro issuer, o console não leva ao cadastro.
+- O site de volta (`SITE_HOME` em `apps/console/src/config/console-paths.mjs`,
+  `https://brenon.cloud/`): destino do logout e do link "voltar ao site".
+- A CSP do nginx (`platform/spa-nginx/nginx/security-headers.conf`) cita
+  `https://*.brenon.cloud`. Ela está em `Report-Only`: só reporta e não
+  bloqueia o provedor nem o control de outra instalação.
+- O catálogo offline, a página de status, os textos com `*.brenon.cloud`
+  e o domínio dos sites do Hermes (`<slug>.brenon.cloud`) também ficam como
+  estão.
 
 ## 3. Stack
 

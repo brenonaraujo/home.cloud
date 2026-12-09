@@ -1,21 +1,24 @@
 /**
  * ACL + shape for the member console catalog.
- * Live source: GET https://control.brenon.cloud/api/v1/catalog
+ * Live source: GET <CONTROL_URL>/api/v1/catalog (login-env.mjs)
  * Fallback: src/config/console-registry.js
  *
  * groups: ['*'] = any signed-in account. Otherwise overlap with the
  * session's Authentik groups (all_groups / groups claim).
  * Control is never '*': staff group only, never a paid plan.
  */
+import { LOGIN } from './login-env.mjs'
 import { safeLink } from './safe-link.mjs'
 
-export const CONTROL_HOST = 'control.brenon.cloud'
-export const CONTROL_URL = 'https://control.brenon.cloud'
+/** Vazio quando a configuração do build é inválida (login `unconfigured`). */
+export const CONTROL_URL = LOGIN.controlUrl
+export const CONTROL_HOST = CONTROL_URL ? new URL(CONTROL_URL).hostname : ''
 
 export function isControlService(svc) {
   const id = String(svc?.id || '').toLowerCase()
   if (id === 'control') return true
   const raw = String(svc?.url || svc?.launchUrl || '')
+  if (!CONTROL_HOST) return false
   try {
     return new URL(raw).hostname.toLowerCase() === CONTROL_HOST
   } catch {

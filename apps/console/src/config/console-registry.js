@@ -1,6 +1,6 @@
 /**
  * Offline fallback for the member console.
- * Live catalog: GET https://control.brenon.cloud/api/v1/catalog
+ * Live catalog: GET <CONTROL_URL>/api/v1/catalog (login-env.mjs)
  * Do not add tiles here to ship a service — register it on the control plane.
  */
 import { visibleForGroups } from './console-acl.mjs'
