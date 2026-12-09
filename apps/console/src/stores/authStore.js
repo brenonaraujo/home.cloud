@@ -32,9 +32,9 @@ async function storedUser() {
   return current && !current.expired ? current : null
 }
 
-function clearEntitlement() {
+function clearEntitlement(email) {
   try {
-    useEntitlementStore().clear()
+    useEntitlementStore().clear(email)
   } catch {
     /* pinia may not be ready in tests */
   }
@@ -160,9 +160,9 @@ export const useAuthStore = defineStore('auth', () => {
     // Uma ida ao pagamento ou ao provedor ainda abrindo tomaria o lugar da saída.
     if (isAuthenticated.value) window.stop()
     if (isLiveOidc()) beginSignOut()
+    clearEntitlement(email.value)
     user.value = null
     error.value = null
-    clearEntitlement()
     if (isLiveOidc()) await signOutAtProvider(getManager(), hint, home, PROVIDER_TIMEOUT_MS)
     else await leavePage(() => window.location.replace(home))
     endSignOut()

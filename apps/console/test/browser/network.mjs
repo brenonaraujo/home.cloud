@@ -24,6 +24,12 @@ export const json = (body, status = 200) => ({
   body: JSON.stringify(body)
 })
 
+/** Resposta que o navegador aceita num fetch com `credentials: 'include'`. */
+export function withCredentials(reply, origin) {
+  const headers = { ...reply.headers, 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' }
+  return { ...reply, headers }
+}
+
 function fakeIdToken() {
   const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
   const claims = { ...PROFILE, iss: ISSUER, aud: 'console', exp: inOneHour(), iat: inOneHour() - 3600 }
@@ -59,6 +65,8 @@ const DEFAULTS = {
   hermes: () => json({ instances: [] }),
   checkout: () => json({ url: 'https://pay.example.test/' }),
   payment: () => ({ contentType: 'text/html', body: '<h1>payment</h1>' }),
+  agentSite: () => ({ contentType: 'text/html', body: '<h1>agent</h1>' }),
+  otherSite: () => ({ contentType: 'text/html', body: '<h1>other</h1>' }),
   analytics: () => ({ contentType: 'text/javascript', body: 'window.umami = { track: (fn) => console.log("visit " + fn({}).url) }' })
 }
 
@@ -73,6 +81,9 @@ const URLS = {
   [`${CONTROL}/billing/me`]: 'billing',
   [`${CONTROL}/hermes/instances`]: 'hermes',
   [`${CONTROL}/billing/checkout`]: 'checkout',
+  [`${CONTROL}/hermes/site/session`]: 'siteSession',
+  'https://agent-x.brenon.cloud/': 'agentSite',
+  'https://outro.example/': 'otherSite',
   'https://pay.example.test/': 'payment',
   'https://analytics.test/script.js': 'analytics'
 }
@@ -98,7 +109,7 @@ export async function mockNetwork(context, origin, { allow = [], local = '', ...
       net.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`)
       return route.abort()
     }
-    if (request.method() === 'OPTIONS') return route.fulfill(json({}))
+    if (request.method() === 'OPTIONS') return route.fulfill(withCredentials(json({}), origin))
     net.calls.push(name)
     if (name === 'authorize') net.authorizeUrls.push(url)
     const reply = await net.replies[name]()
