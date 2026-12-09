@@ -1,6 +1,6 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { oidcSettings } from './auth.js'
-import { endSignOut, signOutSent } from './sign-out-mark.mjs'
+import { endSignOut, holdSignOut, signOutHeld, signOutSent } from './sign-out-mark.mjs'
 
 function within(ms, promise) {
   let timer
@@ -17,6 +17,7 @@ function within(ms, promise) {
  * Se outra navegação começar antes, ela ganha: aqui nada navega nem a interrompe.
  * Com sessão (`hasSession`), o limite só avisa: parar a página cancelaria as chamadas
  * à API em andamento, e a ida que a pessoa pediu ainda pode abrir atrasada.
+ * Depois de uma saída sem login novo, pede ao provedor a senha de novo.
  */
 export async function redirectToProvider(manager, returnTo, ms, { signal, hasSession }) {
   const listeners = new AbortController()
@@ -37,7 +38,8 @@ export async function redirectToProvider(manager, returnTo, ms, { signal, hasSes
       // signinRedirect também resolve no pageshow da carga inicial: só o erro interessa.
       on(window, 'pageshow', (event) => event.persisted && resolve())
       redirecting = true
-      manager.signinRedirect({ state: { returnTo } }).catch(reject)
+      const prompt = signOutHeld() ? { prompt: 'login' } : {}
+      manager.signinRedirect({ state: { returnTo }, ...prompt }).catch(reject)
     })
     await Promise.race([within(ms, restored), cancelled]).catch((err) => {
       if (!hasSession && !overtaken && !signal.aborted) window.stop()
@@ -52,12 +54,14 @@ export async function redirectToProvider(manager, returnTo, ms, { signal, hasSes
  * Conclui o login em até `ms`. O oidc-client-ts grava a sessão por conta própria,
  * então a troca roda num gerente com armazenamento em memória: só o resultado que
  * chega a tempo vira sessão, e uma resposta atrasada não tem onde gravar.
+ * Só aqui, com o login concluído, a marca da saída some.
  */
 export async function completeAtProvider(manager, ms) {
   const userStore = new WebStorageStateStore({ store: new InMemoryWebStorage() })
   const draft = new UserManager({ ...oidcSettings(), userStore })
   const user = await within(ms, draft.signinRedirectCallback())
   await manager.storeUser(user)
+  endSignOut()
   return user
 }
 
@@ -75,7 +79,7 @@ export function leavePage(navigate) {
 
 /**
  * Apaga a sessão local e leva a página à saída do provedor. Sem resposta em `ms`,
- * na consulta ou na página de saída, leva a `home`.
+ * na consulta ou na página de saída, leva a `home`. Em todo caso a marca fica enviada.
  */
 export async function signOutAtProvider(manager, hint, home, ms) {
   const request = { id_token_hint: hint, post_logout_redirect_uri: home }
@@ -94,7 +98,8 @@ export async function signOutAtProvider(manager, hint, home, ms) {
     window.removeEventListener('beforeunload', onUnload)
     // Recarregar derruba a consulta: a marca fica para a carga nova retomar a saída.
     if (overtaken) await new Promise((resolve) => setTimeout(resolve, 1000))
-    endSignOut()
+    holdSignOut()
     await leavePage(() => window.location.replace(home))
   }
+  holdSignOut()
 }

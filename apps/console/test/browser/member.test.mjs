@@ -41,9 +41,11 @@ test('pessoa logada abre, navega, recarrega e sai', () => member({}, async (page
   await page.waitForURL(END_SESSION)
   assert.equal(net.count('endSession'), 1)
   assert.equal(net.count('authorize'), 0)
-  await page.goto(`${app.origin}/services`, { waitUntil: 'commit' })
+  await page.goto(`${app.origin}/services`)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForURL('https://auth.brenon.cloud/**/authorize/**')
   assert.equal(net.count('authorize'), 1, 'depois de sair, é preciso entrar de novo')
+  assert.equal(net.authorizeUrls.at(-1).searchParams.get('prompt'), 'login')
 }))
 
 test('sair e voltar com a página em cache deixa entrar de novo', () => {

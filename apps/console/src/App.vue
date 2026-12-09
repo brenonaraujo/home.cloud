@@ -1,6 +1,6 @@
 <template>
   <router-view v-if="route.matched.length" />
-  <EntryScreen v-else />
+  <EntryScreen v-else gate />
 </template>
 
 <script setup>

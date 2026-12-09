@@ -17,6 +17,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const delayed = (ms, reply) => async () => { await sleep(ms); return reply() }
 const shell = (page) => page.locator('#console-main')
 const retry = (page) => page.getByRole('button', { name: 'Try signing in again' })
+const signInButton = (page) => page.getByRole('button', { name: 'Sign in', exact: true })
 const stored = (page) => page.evaluate((name) => sessionStorage.getItem(name), key)
 
 async function open(page, path = '/account') {
@@ -42,9 +43,12 @@ async function signOutFully(page) {
   await page.waitForURL(END_SESSION)
 }
 
-async function signIn(page, net) {
+/** Depois da saída, só o clique entra, e pede a senha de novo. Sem marca (`held: false`), entra sozinho. */
+async function signIn(page, net, { held = true } = {}) {
   await page.goto(`${app.origin}/account`, { waitUntil: 'commit' })
+  if (held) await signInButton(page).click()
   await page.waitForURL(AUTHORIZE)
+  assert.equal(net.authorizeUrls.at(-1).searchParams.get('prompt'), held ? 'login' : null)
   await page.goto(callbackUrl(net))
   await shell(page).getByText(EMAIL).first().waitFor()
 }
@@ -56,7 +60,8 @@ test('carga nova com a sessão de antes da saída pede login e apaga a sessão',
   await page.goto(`${app.origin}/brenon-cloud-logo.png`)
   await page.evaluate(([name, value]) => sessionStorage.setItem(name, value), [key, old])
   await page.goto(`${app.origin}/account`)
-  await retry(page).waitFor()
+  await signInButton(page).waitFor()
+  assert.equal(net.count('authorize'), 0)
   assert.equal(await shell(page).count(), 0)
   assert.equal((await page.content()).includes(EMAIL), false)
   assert.equal(await stored(page), null)
@@ -91,9 +96,10 @@ test('sair e entrar 5 vezes: cada login vale, inclusive ao recarregar', () => me
 test('a marca da saída não tem dado da conta', () => member(async (page) => {
   await signOutFully(page)
   await page.goto(`${app.origin}/brenon-cloud-logo.png`)
-  const mark = await page.evaluate(() => Object.entries(localStorage).filter(([name]) => name.startsWith('brenon-console-signout')))
-  assert.equal(mark.length, 1)
-  assert.match(mark[0][1], /^[0-9a-f-]{36}$/)
+  const mark = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([name]) => name.startsWith('brenon-console-signout'))))
+  assert.deepEqual(Object.keys(mark).sort(), ['brenon-console-signout', 'brenon-console-signout-pending'])
+  assert.match(mark['brenon-console-signout'], /^[0-9a-f-]{36}$/)
+  assert.equal(mark['brenon-console-signout-pending'], 'sent')
 }))
 
 for (const slow of ['discovery', 'endSession']) {
@@ -146,8 +152,9 @@ test('sair em uma aba tira a conta da outra, que continua no lugar e pede login'
   assert.equal(await shell(other).count(), 0)
   assert.equal(await stored(other), null)
   assert.equal(net.count('endSession') + net.count('site'), 1, 'só a aba do Sair navega')
-  await other.reload({ waitUntil: 'commit' })
-  await other.waitForURL(AUTHORIZE)
+  await other.reload()
+  await signInButton(other).waitFor()
+  assert.equal(net.count('authorize'), 0)
   assert.equal(net.count('endSession'), 1)
 }))
 
@@ -161,5 +168,5 @@ test('sem poder gravar no localStorage, o Sair funciona', () => member(async (pa
   })
   await signOutFully(page)
   assert.equal(net.count('endSession'), 1)
-  await signIn(page, net)
+  await signIn(page, net, { held: false })
 }))

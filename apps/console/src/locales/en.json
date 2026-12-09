@@ -390,7 +390,9 @@
     "continuing": "Opening the console…",
     "identityError": "House identity is unavailable for a new login. This is not a product outage.",
     "notCompleted": "Sign-in was not completed.",
-    "retry": "Try signing in again"
+    "retry": "Try signing in again",
+    "signedOut": "You signed out of the console.",
+    "signIn": "Sign in"
   },
   "bc": {
     "newTab": "(opens in a new tab)",
