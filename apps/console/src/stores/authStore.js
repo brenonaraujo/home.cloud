@@ -15,7 +15,7 @@ import { profileGroups, profileName } from '../config/auth-profile.mjs'
 import { completeAtProvider, leavePage, redirectToProvider, signOutAtProvider } from '../config/auth-redirect.mjs'
 import { PATHS } from '../config/console-paths.mjs'
 import { safeReturnTo } from '../config/return-to.mjs'
-import { beginSignOut, endSignOut, SessionStore, signOutInterrupted } from '../config/sign-out-mark.mjs'
+import { beginSignOut, SessionStore, signOutInterrupted } from '../config/sign-out-mark.mjs'
 import { useEntitlementStore } from './entitlementStore'
 
 let manager
@@ -100,7 +100,6 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(returnTo = PATHS.overview) {
     if (!isLiveOidc()) return enterPreview()
     if (attempt || leaving.value) return
-    endSignOut()
     destination = safeReturnTo(returnTo)
     const { signal } = (attempt = new AbortController())
     error.value = null
@@ -165,7 +164,6 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = null
     if (isLiveOidc()) await signOutAtProvider(getManager(), hint, home, PROVIDER_TIMEOUT_MS)
     else await leavePage(() => window.location.replace(home))
-    endSignOut()
     leaving.value = false
     error.value = identityFailureKind('interrupted')
   }

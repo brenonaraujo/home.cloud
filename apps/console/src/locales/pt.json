@@ -390,7 +390,9 @@
     "continuing": "Abrindo o console…",
     "identityError": "A identidade da casa não está disponível para um login novo. Isso não é produto fora do ar.",
     "notCompleted": "O acesso não foi concluído.",
-    "retry": "Tentar entrar de novo"
+    "retry": "Tentar entrar de novo",
+    "signedOut": "Você saiu do console.",
+    "signIn": "Entrar"
   },
   "bc": {
     "newTab": "(abre em nova aba)",

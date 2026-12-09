@@ -23,8 +23,19 @@ function fakeAuth(over = {}) {
   return auth
 }
 
-const run = (auth, path, live = true) =>
-  createEntryGuard(() => auth, () => live)({ path: path.split('?')[0], fullPath: path })
+const run = (auth, path, live = true, held = false) =>
+  createEntryGuard(() => auth, () => live, () => held)({ path: path.split('?')[0], fullPath: path })
+
+test('depois de uma saída sem login novo barra a rota sem começar um login', async () => {
+  const auth = fakeAuth()
+  assert.equal(await run(auth, '/services', true, true), false)
+  assert.deepEqual(auth.logins, [])
+})
+
+test('com sessão e a marca da saída a rota passa', async () => {
+  const auth = fakeAuth({ isAuthenticated: true })
+  assert.equal(await run(auth, '/services', true, true), true)
+})
 
 test('sem sessão barra a rota e começa um login com o destino completo', async () => {
   const auth = fakeAuth()
