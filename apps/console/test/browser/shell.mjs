@@ -16,8 +16,10 @@ const AGENT = {
 const TERMINAL = 'https://agent-test.example.test/hermes/tui'
 const PROFILE = { sub: 'fake-user', name: 'Test Member', email: AGENT.email, groups: ['plan-pro'] }
 
+const TERMINAL_BODY = '<input aria-label="terminal">'
+
 /** `terminal.loads` conta as cargas do iframe. Movimento reduzido: a cor lida é a final. */
-export function withAgent(app, { path = '/', width = 1280 }, run) {
+export function withAgent(app, { path = '/', width = 1280, terminalBody = TERMINAL_BODY }, run) {
   const options = {
     network: { allow: SIGNED_IN, hermes: () => json({ instances: [AGENT] }) },
     session: fakeSession({ profile: PROFILE }),
@@ -28,7 +30,7 @@ export function withAgent(app, { path = '/', width = 1280 }, run) {
     const terminal = { loads: 0 }
     await page.route(TERMINAL, (route) => {
       terminal.loads += 1
-      return route.fulfill({ contentType: 'text/html', body: '<input aria-label="terminal">' })
+      return route.fulfill({ contentType: 'text/html', body: terminalBody })
     })
     await page.goto(`${app.origin}${path}`)
     await page.getByRole('main').waitFor()

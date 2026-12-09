@@ -14,7 +14,8 @@ const DASHBOARD = `${HOST}/hermes`
 const AGENT = {
   id: 'agent-1', slug: 'agent-test', hostname: 'agent-test.example.test', email: 'member@example.test', status: 'running', ready: true, plan: 'pro'
 }
-const panel = (page) => page.locator('[role="dialog"][aria-label="Your agent"]')
+const SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'
+const panel = (page) =>page.locator('[role="dialog"][aria-label="Your agent"]')
 const close = (page) => panel(page).getByRole('button', { name: 'Close' })
 const fab = (page) => button(page, 'Open the agent')
 const link = (page) => panel(page).locator('a')
@@ -44,7 +45,7 @@ test('fechar e reabrir mantém o mesmo elemento iframe, sem nova carga', () => w
   await watchFrame(page)
   const attributes = await frame.evaluate((el) => Object.fromEntries([...el.attributes]
     .filter(({ name }) => name !== 'class' && !name.startsWith('data-v-')).map(({ name, value }) => [name, value])))
-  assert.deepEqual(attributes, { src: `${HOST}/hermes/tui`, title: 'Your agent' })
+  assert.deepEqual(attributes, { src: `${HOST}/hermes/tui`, title: 'Your agent', sandbox: SANDBOX })
   const closers = [
     () => close(page).click(),
     () => page.keyboard.press('Escape'),

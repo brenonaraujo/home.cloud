@@ -1,4 +1,6 @@
-const metrics = { list: 0, resume: 0, launch: 0, refuse: 0 }
+import { safeLink } from '../config/safe-link.mjs'
+
+const metrics ={ list: 0, resume: 0, launch: 0, refuse: 0 }
 
 export function resetHermesMetrics() {
   metrics.list = 0
@@ -24,12 +26,13 @@ export function canUseHermesSessions(instance) {
   return Boolean(instance?.ready && instance?.hostname)
 }
 
+/** A refused explicit launchUrl yields '' (no link), never the hostname fallback. */
 export function hermesDashboardUrl(instance) {
   const explicit = String(instance?.launchUrl || '').trim()
-  if (explicit) return explicit
+  if (explicit) return safeLink(explicit)
   const host = String(instance?.hostname || '').trim()
   if (!host) return ''
-  return `https://${host}/hermes`
+  return safeLink(`https://${host}/hermes`)
 }
 
 export function hermesDashboardChatUrl(instance, sessionId) {
