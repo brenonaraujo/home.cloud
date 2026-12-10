@@ -68,7 +68,7 @@ services:
         - "traefik.enable=false"
 
   umami:
-    image: ghcr.io/umami-software/umami:3.5.0
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     environment:
       DATABASE_URL: postgresql://umami:${POSTGRES_PASSWORD}@postgres:5432/umami
       APP_SECRET: ${APP_SECRET:?defina APP_SECRET na stack}
@@ -107,7 +107,7 @@ services:
   # por dentro do `sso`, ou seja, por quem já passou pelo Authentik. Usa a
   # mesma imagem do Umami (já tem Node) para não trazer outra.
   bridge:
-    image: ghcr.io/umami-software/umami:3.5.0
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     entrypoint:
       - node
       - -e
@@ -164,7 +164,9 @@ services:
 
   # Portão SSO (padrão da casa para app sem OIDC próprio, como o Konga).
   sso:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
+    # Tag + digest: a tag diz a versão, o digest fixa a imagem. Trocar os
+    # dois juntos.
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     command:
       - --provider=oidc
       - --http-address=0.0.0.0:4180
@@ -182,7 +184,6 @@ services:
       - --skip-provider-button=true
       - --cookie-csrf-per-request=false
       - --whitelist-domain=.brenon.cloud
-      - --reverse-proxy=true
       - --oidc-groups-claim=groups
       - --allowed-group=brenon-admins
       # O Umami usa o cabeçalho Authorization para a própria sessão: o
