@@ -68,7 +68,7 @@ services:
         - "traefik.enable=false"
 
   umami:
-    image: ghcr.io/umami-software/umami:3.5.0
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     environment:
       DATABASE_URL: postgresql://umami:${POSTGRES_PASSWORD}@postgres:5432/umami
       APP_SECRET: ${APP_SECRET:?defina APP_SECRET na stack}
@@ -107,7 +107,7 @@ services:
   # por dentro do `sso`, ou seja, por quem já passou pelo Authentik. Usa a
   # mesma imagem do Umami (já tem Node) para não trazer outra.
   bridge:
-    image: ghcr.io/umami-software/umami:3.5.0
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     entrypoint:
       - node
       - -e
