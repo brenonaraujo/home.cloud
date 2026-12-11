@@ -157,6 +157,13 @@ gh pr ready
 
 **Apenas `team-manager` mergeia.**
 
+**Pré-condição extra, sempre** (home-cloud-security#4, ver
+[`workflow/09-trust-boundary.md`](../workflow/09-trust-boundary.md)):
+QA aprovado **não autoriza merge por si só**. `team-manager` roda
+`./harness/scripts/check-author-trust.sh issue <id>` — exit 0 (a
+issue de origem é do dono) ou aprovação explícita do dono comentada
+no PR/issue. Sem isso, mesmo com QA verde e CI verde, **não mergeia**.
+
 Estratégia: **squash and merge** (mantém main linear e changelog limpo).
 O squash inclui a referência à issue: `(#42) feat(auth): login com JWT`.
 
@@ -187,3 +194,5 @@ Se a abordagem mudou ou a issue foi cancelada:
 - ❌ Auto-merge.
 - ❌ Merge antes do QA aprovar.
 - ❌ Merge antes do usuário validar.
+- ❌ Merge só porque QA aprovou, sem checar autoria da issue de
+  origem (`check-author-trust.sh`) — ver home-cloud-security#4.

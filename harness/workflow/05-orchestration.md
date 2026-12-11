@@ -93,6 +93,15 @@ def wait_for_user_validation(issue):
     """Aguarda 'validado' do usuário no PR."""
     pr = linked_pr(issue)
     if user_validated(pr):
+        # Fronteira de confiança (home-cloud-security#4, ver
+        # workflow/09-trust-boundary.md): QA aprovado + usuário validou
+        # NÃO bastam. A issue de origem precisa ser do dono, ou o dono
+        # precisa ter aprovado explicitamente — mesmo com tudo verde.
+        if not check_author_trust(issue) and not owner_explicitly_approved(issue):
+            gh.issue_comment(issue.id, "🤖 team-manager: tudo verde, mas "
+                "a issue não é do dono e não há aprovação explícita dele. "
+                "Não vou mergear sozinho. @brenonaraujo, pode aprovar?")
+            return
         # Merge + release
         gh.pr_merge(pr.id, squash=True)
         gh.issue_edit(issue.id, remove_labels=["qa"], add_labels=["done"])
@@ -156,6 +165,11 @@ Antes de cada transição, o `team-manager` valida:
 - [ ] Sensores passaram (CI verde).
 - [ ] QA aprovou (se chegou em `qa`).
 - [ ] Usuário validou (se chegou em `done`).
+- [ ] **Autoria confirmada antes de mergear** — `check-author-trust.sh`
+  no exit 0 ou aprovação explícita do dono (ver
+  [`09-trust-boundary.md`](./09-trust-boundary.md),
+  home-cloud-security#4). QA aprovado isoladamente **não** é
+  suficiente.
 
 ### 4. Não fechar issues sem validação
 

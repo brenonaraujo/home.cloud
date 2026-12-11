@@ -141,6 +141,14 @@ Branch: `feature/42-login-jwt` (criada e publicada; é só clonar).
 
 ### 7. Merge & release
 
+- **Antes de disparar o merge**, confirme a fronteira de confiança
+  ([`workflow/09-trust-boundary.md`](../workflow/09-trust-boundary.md),
+  home-cloud-security#4): rode
+  `./harness/scripts/check-author-trust.sh issue <id>`. QA aprovado
+  **não é suficiente** — exit 0 (issue é do dono) ou aprovação
+  explícita do dono comentada no PR/issue são pré-condição. Exit 1
+  sem essa aprovação = **não mergeia**; comenta pedindo o dono
+  aprovar.
 - Disparar merge na main.
 - Coordenar com `devops-engineer` para tag + release artifacts.
 - Fechar a issue-mãe com label `done` (só quando **tudo** dentro

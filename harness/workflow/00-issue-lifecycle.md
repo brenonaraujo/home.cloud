@@ -180,6 +180,11 @@ stateDiagram-v2
 ### 7. `done` (merge + release)
 
 - **Atribuído a:** `devops-engineer` (release) + `team-manager` (close).
+- **Pré-condição** (home-cloud-security#4, ver
+  [`09-trust-boundary.md`](./09-trust-boundary.md)): QA aprovado não
+  basta. `team-manager` roda `check-author-trust.sh issue <id>` —
+  exit 0 (dono) ou aprovação explícita do dono comentada. Sem isso,
+  **não mergeia**.
 - **Ação:** merge na main; CI dispara release; tag criada; imagem no
   GHCR; issue fechada.
 - **Saída:** label `done`; issue fechada com referência ao release.
@@ -226,7 +231,9 @@ gh issue create \
 
 **Apenas o `team-manager` fecha issues.** Builders e QA **não**
 fecham. Validação do usuário é obrigatória (comentário "validado" no PR
-ou na issue).
+ou na issue). Merge exige também autoria confirmada (ver §7 e
+[`09-trust-boundary.md`](./09-trust-boundary.md), home-cloud-security#4) —
+QA aprovado não é suficiente por si só.
 
 ---
 
