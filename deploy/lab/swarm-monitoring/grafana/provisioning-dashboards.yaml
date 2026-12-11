@@ -1,0 +1,15 @@
+# Copiado de /etc/grafana/provisioning/dashboards/ da imagem
+# portainer/template-swarm-monitoring:grafana-9.5.2 (lido do container no ar).
+# Os JSON dos painéis ficam no volume grafana-data, em /var/lib/grafana/dashboards.
+apiVersion: 1
+
+providers:
+  - name: 'dashboards'
+    orgId: 1
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 60
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: true

@@ -1,0 +1,34 @@
+# portainer — servidor do Portainer EE do lab.
+#
+# NÃO é stack do Portainer: é um container avulso (`docker run`) no nó
+# manager, que o próprio Portainer não pode recriar sem se derrubar.
+# Este arquivo reconstrói o equivalente, lido só com GET em 2026-12-11
+# (GET /endpoints/<ENDPOINT_ID>/docker/containers/portainer/json):
+#   imagem portainer/portainer-ee:latest (rodando 2.39.5 LTS), sem args,
+#   restart=always, rede bridge, portas 8000->8005 e 9443->9443,
+#   volume portainer_data:/data e o socket do Docker.
+#
+# Aplica-se no nó, com o Compose, não pelo Portainer:
+#   docker compose -f stack.yml -p portainer up -d
+# (ver README.md: backup antes, e o container avulso antigo sai primeiro).
+#
+# HCS#54: tag fixa na linha LTS, a MESMA do agente (deploy/lab/portainer-agent).
+#
+# Sem variáveis secretas: a licença e os usuários vivem no volume /data.
+
+services:
+  portainer:
+    image: portainer/portainer-ee:2.45.5@sha256:8844dd9628a18f09a4c35f720975c8992af9532f4d650549dacfae9055a190b0
+    container_name: portainer
+    restart: always
+    ports:
+      - "8005:8000"
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+
+volumes:
+  portainer_data:
+    # Volume já existente no nó; o Compose não o recria nem o apaga.
+    external: true

@@ -1,0 +1,36 @@
+# uptime-kuma — monitor de disponibilidade (uptime.brenon.cloud).
+#
+# NÃO é stack do Portainer nem serviço do Swarm: é um container avulso no
+# nó manager. Reconstruído do que roda, lido só com GET em 2026-12-11
+# (GET /endpoints/<ENDPOINT_ID>/docker/containers/uptime-kuma/json):
+#   imagem docker.io/louislam/uptime-kuma:beta, que é a 2.0.0-beta.0
+#   (/app/package.json), restart=always, rede bridge, porta 3001 em todas
+#   as interfaces, volume uptime-kuma:/app/data.
+#
+# HCS#48: o banco já está no esquema 2.x (a beta.0 já migrou do 1.x), então
+# voltar para 1.23.x não é opção. Fica a última estável da linha 2:
+# 2.5.13. A 3.0.0 ainda é beta. Variante `-slim`: sem Chromium nem MariaDB
+# embutidos. O banco no ar é SQLite (db-config.json) e não há monitor do tipo
+# navegador (só http, port e group), então nada do que roda usa o que sai.
+#
+# Aplica-se no nó, com o Compose:
+#   docker compose -f stack.yml -p uptime-kuma up -d
+# (ver README.md: backup do volume antes; a migração 2.0-beta.0 -> 2.5 roda
+# na largada e não pode ser interrompida).
+#
+# Sem variáveis secretas: usuários e monitores vivem no volume.
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.13-slim@sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa
+    container_name: uptime-kuma
+    restart: always
+    ports:
+      - "3001:3001"
+    volumes:
+      - uptime-kuma:/app/data
+
+volumes:
+  uptime-kuma:
+    # Volume já existente no nó; o Compose não o recria nem o apaga.
+    external: true

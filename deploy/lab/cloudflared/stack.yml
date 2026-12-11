@@ -1,0 +1,59 @@
+# cloudflared — conector do túnel `home-server` da Cloudflare.
+#
+# NÃO é stack do Portainer: é um serviço avulso do Swarm
+# (`cloudflared-tunnel`, criado com `docker service create`). Reconstruído
+# do spec no ar, lido só com GET em 2026-12-11
+# (GET /endpoints/<ENDPOINT_ID>/docker/services/cloudflared-tunnel):
+#   imagem cloudflare/cloudflared:2026.8.3, modo global nos nós com
+#   label core=true, rede `host`, segredo Swarm externo `cf_tunnel_token`
+#   montado em /run/secrets/tunnel_token, restart any/5s, update stop-first.
+#
+# HCS#36: tag fixa 2026.12.0 (última estável).
+#
+# Segredo: o token do túnel é um secret do Swarm que já existe
+# (`cf_tunnel_token`), nunca variável nem arquivo no git.
+#
+# Ver README.md: aplicar como stack cria um serviço novo
+# (`cloudflared_cloudflared`); o avulso sai depois que o novo conectar.
+
+version: "3.8"
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command:
+      - tunnel
+      - --protocol
+      - http2
+      - --edge-ip-version
+      - "4"
+      - run
+      - --dns-resolver-addrs
+      - 1.1.1.1:53
+      - --token-file
+      - /run/secrets/tunnel_token
+    secrets:
+      - source: cf_tunnel_token
+        target: tunnel_token
+        mode: 0444
+    networks:
+      - hostnet
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.labels.core == true
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        order: stop-first
+
+secrets:
+  cf_tunnel_token:
+    external: true
+
+networks:
+  hostnet:
+    external: true
+    name: host

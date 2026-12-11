@@ -1,0 +1,26 @@
+# proxy-manager — Nginx Proxy Manager.
+#
+# Origem: stack `proxy-manager` do Portainer (endpoint `<ENDPOINT_ID>`),
+# tipo Compose (não Swarm): container avulso `proxy-manager-app-1` no nó
+# manager. Lida só com GET em 2026-12-11; o texto guardado bate com o
+# container (rodando 2.12.3, de 2025-03-12, pela tag `latest`).
+#
+# HCS#39: tag fixa na última estável da linha 2 (2.17.1). Entre a 2.12.3 e
+# ela há migração de banco (2.13.3) e troca de base para Debian Trixie
+# (2.15.0): ver README.md antes de aplicar.
+#
+# Sem variáveis secretas: dados em /data e certificados em /etc/letsencrypt,
+# no disco do nó.
+
+version: '3.8'
+services:
+  app:
+    image: 'jc21/nginx-proxy-manager:2.17.1@sha256:d2af7b6fd844a03d20a4db93d0ec78391d66a87d71682ea84865bbb2493ad7de'
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '81:81'
+      - '443:443'
+    volumes:
+      - /etc/nginx/proxy-manager/data:/data
+      - /etc/nginx/letsencrypt:/etc/letsencrypt

@@ -1,0 +1,194 @@
+# swarm-monitoring — Grafana, Prometheus, cAdvisor e node-exporter, Swarm do lab.
+#
+# Origem: stack `swarm-monitoring` do Portainer (endpoint `<ENDPOINT_ID>`),
+# lida só com GET em 2026-12-11 (texto da stack + spec dos serviços no ar).
+# Onde o texto guardado no Portainer divergia do que roda, vale o que roda:
+# portas `mode: host` 8080 (cadvisor) e 9100 (node-exporter) e retenção
+# 15d/2GB do Prometheus existem só nos serviços, não no texto da stack.
+#
+# Imagens: a `portainer/template-swarm-monitoring` (grafana-9.5.2 e
+# prometheus-v2.44.0, de 2023-05) não tem tag nova; troca pelas imagens
+# upstream (HCS#55). O que a imagem do template trazia de próprio — os dois
+# arquivos de provisionamento do Grafana — está em ./grafana/ e entra por
+# `configs`. Os painéis (container-metrics.json, node-metrics.json) já vivem
+# no volume `grafana-data` (/var/lib/grafana/dashboards) e seguem lá.
+#
+# Variáveis da stack (ambiente do Portainer, nunca no git):
+#   GRAFANA_OAUTH_CLIENT_SECRET  client secret do provider `grafana` no Authentik
+#   GRAFANA_USER                 admin local do Grafana (só vale no 1º boot do banco)
+#   GRAFANA_PASSWORD             senha desse admin (idem)
+#
+# Prometheus: o prometheus.yml mora no nó (bind /etc/prometheus), não aqui.
+# Modelo sem IPs em ./prometheus/prometheus.yml.example.
+#
+# Ver README.md (migração Grafana 9→13 e Prometheus 2→3, ordem de troca).
+
+version: "3.8"
+
+services:
+  grafana:
+    # HCS#55: era portainer/template-swarm-monitoring:grafana-9.5.2
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    ports:
+      - target: 3000
+        published: 3000
+        protocol: tcp
+        mode: ingress
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+          - node.labels.monitoring == true
+    volumes:
+      - type: volume
+        source: grafana-data
+        target: /var/lib/grafana
+    configs:
+      - source: grafana_datasources
+        target: /etc/grafana/provisioning/datasources/provisioning-datasources.yaml
+      - source: grafana_dashboards
+        target: /etc/grafana/provisioning/dashboards/provisioning-dashboards.yaml
+    environment:
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - GF_AUTH_BASIC_ENABLED=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_AUTH_OAUTH_AUTO_LOGIN=true
+      - GF_SERVER_ROOT_URL=https://grafana.brenon.cloud
+      - GF_AUTH_GENERIC_OAUTH_ENABLED=true
+      - GF_AUTH_GENERIC_OAUTH_NAME=Brenon Cloud
+      - GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP=true
+      - GF_AUTH_GENERIC_OAUTH_CLIENT_ID=grafana
+      - GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET=${GRAFANA_OAUTH_CLIENT_SECRET}
+      - GF_AUTH_GENERIC_OAUTH_SCOPES=openid profile email
+      - GF_AUTH_GENERIC_OAUTH_AUTH_URL=https://auth.brenon.cloud/application/o/authorize/
+      - GF_AUTH_GENERIC_OAUTH_TOKEN_URL=https://auth.brenon.cloud/application/o/token/
+      - GF_AUTH_GENERIC_OAUTH_API_URL=https://auth.brenon.cloud/application/o/userinfo/
+      - GF_AUTH_GENERIC_OAUTH_USE_PKCE=true
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      # Nada sai do lab.
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
+    networks:
+      - obsnet
+
+  prometheus:
+    # HCS#55: era portainer/template-swarm-monitoring:prometheus-v2.44.0.
+    # Linha 3.13 é a LTS do Prometheus 3.
+    image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--log.level=error'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--storage.tsdb.retention.size=2GB'
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+          - node.labels.monitoring == true
+    volumes:
+      - /etc/prometheus:/etc/prometheus
+      - prometh_data:/prometheus
+    networks:
+      - obsnet
+
+  cadvisor:
+    # HCS#59: era gcr.io/cadvisor/cadvisor:v0.47.0. O gcr.io parou na v0.55;
+    # as versões novas saem em ghcr.io/google/cadvisor.
+    image: ghcr.io/google/cadvisor:v0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
+    command: -logtostderr -docker_only
+    ports:
+      - target: 8080
+        published: 8080
+        protocol: tcp
+        mode: host
+    deploy:
+      mode: global
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 64M
+    volumes:
+      - type: bind
+        source: /
+        target: /rootfs
+        read_only: true
+      - type: bind
+        source: /var/run
+        target: /var/run
+        read_only: true
+      - type: bind
+        source: /sys
+        target: /sys
+        read_only: true
+      - type: bind
+        source: /var/lib/docker
+        target: /var/lib/docker
+        read_only: true
+      - type: bind
+        source: /dev/disk
+        target: /dev/disk
+        read_only: true
+    networks:
+      - obsnet
+
+  node-exporter:
+    # Fora das issues, mas da mesma stack: era prom/node-exporter:v1.5.0 (2022-11).
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    command:
+      - '--path.sysfs=/host/sys'
+      - '--path.procfs=/host/proc'
+      # Substitui --collector.filesystem.ignored-mount-points (obsoleto; sai na 2.0).
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+      - '--no-collector.ipvs'
+    ports:
+      - target: 9100
+        published: 9100
+        protocol: tcp
+        mode: host
+    deploy:
+      mode: global
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 64M
+    volumes:
+      - type: bind
+        source: /
+        target: /rootfs
+        read_only: true
+      - type: bind
+        source: /proc
+        target: /host/proc
+        read_only: true
+      - type: bind
+        source: /sys
+        target: /host/sys
+        read_only: true
+    networks:
+      - obsnet
+
+configs:
+  grafana_datasources:
+    file: ./grafana/provisioning-datasources.yaml
+  grafana_dashboards:
+    file: ./grafana/provisioning-dashboards.yaml
+
+volumes:
+  grafana-data:
+  prometh_data:
+
+networks:
+  obsnet:
+    driver: overlay
