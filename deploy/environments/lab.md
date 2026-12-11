@@ -5,7 +5,7 @@ Referência para quem opera **esta** casa. Um clone didático substitui os valor
 | Peça | Valor |
 |------|--------|
 | Zona | `brenon.cloud` |
-| Túnel | `home-server` UUID `5ea9935b-fac5-4161-a6b0-6c1afaf4bce3` |
+| Túnel | `home-server` UUID `<TUNNEL_ID>` |
 | DNS do túnel | `{uuid}.cfargotunnel.com` proxied |
 | Swarm / Portainer | endpoint lab; manager na LAN |
 | Node GPU | label `vserver` |
