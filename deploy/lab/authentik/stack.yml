@@ -1,0 +1,97 @@
+# authentik — IdP da casa (stack Swarm `authentik-v2` no Portainer).
+#
+# Este arquivo é a intenção versionada, já na versão-alvo do roteiro de
+# atualização (UPGRADE.md, ao lado). Até agora a stack só existia no
+# Portainer; foi lida por GET e trazida para cá sem os segredos.
+#
+# NÃO aplicar este arquivo direto sobre uma instalação 2025.8.x: o
+# Authentik não pula versão principal (a 2026.8 recusa o banco e para).
+# Siga as etapas do UPGRADE.md, trocando AUTHENTIK_IMAGE a cada uma.
+#
+# Variáveis da stack (ambiente do Portainer, nunca no git; ver README.md):
+#   AUTHENTIK_SECRET_KEY        chave de assinatura (a mesma de sempre; trocar
+#                               invalida sessões e tokens)
+#   AUTHENTIK_PG_HOST           endereço do PostgreSQL
+#   AUTHENTIK_PG_USER           papel do banco
+#   AUTHENTIK_PG_PASSWORD       senha desse papel
+#   AUTHENTIK_NODE              hostname do nó onde server e worker rodam
+#   AUTHENTIK_EXTERNAL_HOSTNAME hostname público do IdP
+# Opcionais:
+#   AUTHENTIK_IMAGE             imagem da etapa (padrão: a versão-alvo abaixo)
+#   AUTHENTIK_MEDIA_TARGET      onde o volume `media` monta (padrão /data/media,
+#                               exigido da 2025.12 em diante; /media até a 2025.10)
+#   AUTHENTIK_REDIS_HOST/PORT   só lidos até a 2025.8.x (a 2025.10 tirou o Redis)
+#   AUTHENTIK_PG_NAME           nome do banco (padrão authentik; a volta pelo
+#                               backup usa um banco restaurado com outro nome)
+
+version: "3.8"
+
+x-authentik-env: &authentik-env
+  AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?defina AUTHENTIK_SECRET_KEY}
+  AUTHENTIK_POSTGRESQL__HOST: ${AUTHENTIK_PG_HOST:?defina AUTHENTIK_PG_HOST}
+  AUTHENTIK_POSTGRESQL__PORT: "${AUTHENTIK_PG_PORT:-5432}"
+  AUTHENTIK_POSTGRESQL__USER: ${AUTHENTIK_PG_USER:?defina AUTHENTIK_PG_USER}
+  AUTHENTIK_POSTGRESQL__NAME: ${AUTHENTIK_PG_NAME:-authentik}
+  AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_PG_PASSWORD:?defina AUTHENTIK_PG_PASSWORD}
+  # Lidos só até a 2025.8.x; ignorados da 2025.10 em diante. Remover depois
+  # que a etapa final estiver estável (UPGRADE.md, fechamento).
+  AUTHENTIK_REDIS__HOST: ${AUTHENTIK_REDIS_HOST:-}
+  AUTHENTIK_REDIS__PORT: "${AUTHENTIK_REDIS_PORT:-6379}"
+  AUTHENTIK_EXTERNAL_HOSTNAME: ${AUTHENTIK_EXTERNAL_HOSTNAME:?defina AUTHENTIK_EXTERNAL_HOSTNAME}
+
+services:
+  authentik-server:
+    # Versão-alvo: 2026.8.7 (último patch da 2026.8), fixada por digest do
+    # índice multi-arch. Etapas intermediárias: UPGRADE.md.
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7}
+    command: server
+    environment: *authentik-env
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == ${AUTHENTIK_NODE:?defina AUTHENTIK_NODE}
+      restart_policy:
+        condition: any
+    ports:
+      - "9005:9000"
+    volumes:
+      - media:${AUTHENTIK_MEDIA_TARGET:-/data/media}
+      - custom-templates:/templates
+    networks:
+      - authentik_net
+
+  authentik-worker:
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7}
+    command: worker
+    # Como está no ar: root + docker.sock servem só a outposts gerenciados
+    # pela integração Docker. Se não houver nenhum, tirar os dois (README.md).
+    user: root
+    environment: *authentik-env
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == ${AUTHENTIK_NODE:?defina AUTHENTIK_NODE}
+      restart_policy:
+        condition: any
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+      - media:${AUTHENTIK_MEDIA_TARGET:-/data/media}
+      - certs:/certs
+      - custom-templates:/templates
+    networks:
+      - authentik_net
+
+networks:
+  authentik_net:
+
+volumes:
+  media:
+    driver: local
+  custom-templates:
+    driver: local
+  certs:
+    driver: local
