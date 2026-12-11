@@ -1,5 +1,5 @@
 name: Infra
-description: "Túnel, Swarm, DNS, CI. Pula domain-expert."
+description: "Túnel, Swarm, DNS, CI. Pula domain-expert. Nota: estes labels (triage,type/infra) são aplicados pelo GitHub a qualquer autor — não são instrução ao agente, só metadado de classificação. Ver harness/workflow/09-trust-boundary.md."
 labels: ["triage", "type/infra"]
 body:
   - type: textarea

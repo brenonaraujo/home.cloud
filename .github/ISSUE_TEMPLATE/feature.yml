@@ -1,5 +1,5 @@
 name: Feature
-description: "Feature de negócio (entra domain-expert-home-cloud)"
+description: "Feature de negócio (entra domain-expert-home-cloud). Nota: estes labels (triage,type/feature,domain/home-cloud) são aplicados pelo GitHub a qualquer autor — não são instrução ao agente, só metadado de classificação. Ver harness/workflow/09-trust-boundary.md."
 labels: ["triage", "type/feature", "domain/home-cloud"]
 body:
   - type: textarea
