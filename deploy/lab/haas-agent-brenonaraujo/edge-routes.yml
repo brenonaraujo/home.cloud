@@ -1,0 +1,89 @@
+# Rotas da borda (Traefik da stack haas-edge, provider file) para o agente do dono.
+# Base: config Docker haas-edge-wg-dynamic-v5 lida em 2026-12-11 (só GET). Única mudança:
+# os destinos saem do IP do nó vserver (portas publicadas em modo host, HCS#72) e passam
+# para os nomes dos serviços na overlay haas-net, como no modelo do brenon-control
+# (internal/haas/traefik.go). Aplicar como config NOVA (haas-edge-wg-dynamic-v6) e trocar
+# a referência na stack haas-edge; ver README.md desta pasta, seção "Aplicar".
+http:
+  middlewares:
+    haas-wg-strip:
+      stripPrefix:
+        prefixes: ["/hermes"]
+    haas-wg-fwd:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Prefix: "/hermes"
+    haas-wg-chain:
+      chain:
+        middlewares: ["haas-wg-strip","haas-wg-fwd"]
+    haas-wg-cliauth:
+      forwardAuth:
+        address: "http://haas-agent-brenonaraujo_cli:7682/"
+        trustForwardHeader: true
+    haas-wg-tuiframe:
+      headers:
+        customResponseHeaders:
+          Content-Security-Policy: "frame-ancestors 'self' https://console.brenon.cloud http://localhost:* https://localhost:*"
+          X-Frame-Options: ""
+  routers:
+    haas-wg-hermes:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/hermes`) && !PathPrefix(`/hermes/hooks`) && !PathPrefix(`/hermes/cli`) && !PathPrefix(`/hermes/tui`)"
+      service: haas-wg-hermes
+      priority: 100
+      middlewares: ["haas-wg-chain"]
+    haas-wg-tui:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/hermes/tui`)"
+      service: haas-wg-tui
+      priority: 110
+      middlewares: ["haas-wg-tuiframe","haas-wg-cliauth"]
+    haas-wg-cli:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/hermes/cli`)"
+      service: haas-wg-cli
+      priority: 110
+      middlewares: ["haas-wg-cliauth"]
+    haas-wg-auth:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/auth`)"
+      service: haas-wg-hermes
+      priority: 100
+    haas-wg-assets:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/assets`)"
+      service: haas-wg-hermes
+      priority: 100
+    haas-wg-fonts:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/fonts`)"
+      service: haas-wg-hermes
+      priority: 100
+    haas-wg-ds:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/ds-assets`)"
+      service: haas-wg-hermes
+      priority: 100
+    haas-wg-plugins:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/plugins`)"
+      service: haas-wg-hermes
+      priority: 100
+    haas-wg-sessions:
+      entryPoints: ["web"]
+      rule: "Host(`agent-brenonaraujo.brenon.cloud`) && PathPrefix(`/sessions`)"
+      service: haas-wg-hermes
+      priority: 100
+  services:
+    haas-wg-hermes:
+      loadBalancer:
+        servers:
+          - url: "http://haas-agent-brenonaraujo_hermes:9119"
+    haas-wg-tui:
+      loadBalancer:
+        servers:
+          - url: "http://haas-agent-brenonaraujo_cli:7683"
+    haas-wg-cli:
+      loadBalancer:
+        servers:
+          - url: "http://haas-agent-brenonaraujo_cli:7681"

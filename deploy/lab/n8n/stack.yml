@@ -1,0 +1,85 @@
+# Stack n8n do lab, versionada a partir do texto do Portainer lido em 2026-12-11 (só GET).
+# Segredos e endereços internos fora do git: ver README.md desta pasta.
+# HCS#49/HCS#29: imagem fixada por tag + digest (2.50.9, a última da linha 2.x).
+# HCS#73: o n8n entra no Postgres com papel próprio, sem superusuário (create-role.sql).
+# O serviço temporário copia_hcs29 (cópia do banco da HCS#29) não entra aqui de propósito:
+# sai na limpeza da HCS#15.
+version: "3.7"
+
+services:
+  server:
+    image: docker.io/n8nio/n8n:2.50.9@sha256:04712e5f2308a6c102ac7ae8eaa733eafae2ef4270fc2333593da615ec4cc573
+    restart: on-failure
+    volumes:
+      - n8n_data:/home/node/.n8n
+    configs:
+      - source: n8n_sso_hook
+        target: /opt/n8n-hooks/hooks.js
+        mode: 444
+    stop_grace_period: 1m
+    environment:
+      - PUID=1000
+      - PGID=1000
+      # Used to set the url for editor, REST API & webhooks
+      - WEBHOOK_URL=https://n8n.brenon.cloud/
+      - N8N_LOG_LEVEL=warn
+      - N8N_HOST=n8n.brenon.cloud
+      - N8N_PORT=5678
+      - N8N_METRICS=true
+      - N8N_PROXY_HOPS=1
+      - N8N_PUSH_BACKEND=sse
+      - N8N_SECURE_COOKIE=true
+      - N8N_SAMESITE_COOKIE=lax
+      - EXTERNAL_HOOK_FILES=/opt/n8n-hooks/hooks.js
+      - N8N_FORWARD_AUTH_HEADER=X-Forwarded-Email
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_DATABASE=${N8N_DB_NAME:-n8n_db}
+      - DB_POSTGRESDB_HOST=${N8N_DB_HOST:?defina N8N_DB_HOST}
+      - DB_POSTGRESDB_PORT=${N8N_DB_PORT:-5432}
+      - DB_POSTGRESDB_USER=${N8N_DB_USER:?defina N8N_DB_USER}
+      - DB_POSTGRESDB_SCHEMA=public
+      - DB_POSTGRESDB_PASSWORD=${N8N_DB_PASSWORD:?defina N8N_DB_PASSWORD}
+    deploy:
+      placement:
+        constraints:
+          - node.labels.n8n == true
+
+
+  sso:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+    command:
+      - --provider=oidc
+      - --http-address=0.0.0.0:4180
+      - --upstream=http://server:5678
+      - --redirect-url=https://n8n.brenon.cloud/oauth2/callback
+      - --oidc-issuer-url=https://auth.brenon.cloud/application/o/n8n/
+      - --client-id=n8n
+      - --client-secret=${N8N_OIDC_CLIENT_SECRET:?defina N8N_OIDC_CLIENT_SECRET}
+      - --cookie-secret=${N8N_SSO_COOKIE_SECRET:?defina N8N_SSO_COOKIE_SECRET}
+      - --cookie-secure=true
+      - --cookie-samesite=lax
+      - --email-domain=*
+      - --insecure-oidc-allow-unverified-email=true
+      - --skip-provider-button=true
+      - --cookie-csrf-per-request=false
+      - --whitelist-domain=.brenon.cloud
+      - --set-xauthrequest=true
+      - --pass-user-headers=true
+      - --skip-auth-route=^/((webhook|webhook-test|webhook-waiting|mcp-server)(/.*)?|healthz(/readiness)?|metrics|(assets|static|types)(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+|[A-Za-z0-9_-][A-Za-z0-9._-]*[.](js|css|map|woff2?|ttf|svg|png|ico))$$
+      - --pass-authorization-header=true
+      - --skip-auth-preflight=true
+    ports:
+      - "5678:4180"
+    deploy:
+      placement:
+        constraints:
+          - node.labels.n8n == true
+
+volumes:
+  n8n_data:
+
+configs:
+  n8n_sso_hook:
+    external: true
+    name: n8n_sso_hook_v9
