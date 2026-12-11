@@ -1,9 +1,11 @@
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  beginLogin,
   beginSignOut,
   endSignOut,
   holdSignOut,
+  SessionStore,
   SIGN_OUT_KEY,
   signOutHeld,
   signOutInterrupted,
@@ -95,4 +97,45 @@ test('sem armazenamento a saída segue sem marca', () => {
   signOutSent()
   assert.equal(signOutHeld(), false)
   assert.equal(signOutInterrupted(), false)
+})
+
+/** F2: https://github.com/brenonaraujo/home-cloud-security/issues/18 */
+test('sessão só grava a marca de quando o login começou, nunca a de quando terminou', async () => {
+  const store = new SessionStore()
+  beginLogin()
+  await store.set('user', JSON.stringify({ hello: 'world' }))
+  assert.equal(JSON.parse(window.sessionStorage.getItem('oidc.user')).signOutMark, '')
+  assert.notEqual(await store.get('user'), null)
+})
+
+test('saída em outra aba durante a ida e volta ao provedor invalida o login que está chegando', async () => {
+  const store = new SessionStore()
+  beginLogin()
+  const myTab = window.sessionStorage
+  otherTab()
+  beginSignOut()
+  const markAfterSignOut = window.localStorage.getItem(SIGN_OUT_KEY)
+  window.sessionStorage = myTab
+  await store.set('user', JSON.stringify({ hello: 'world' }))
+  const saved = JSON.parse(window.sessionStorage.getItem('oidc.user'))
+  assert.notEqual(saved.signOutMark, markAfterSignOut, 'guarda a marca de antes da saída, não a de depois')
+  assert.equal(await store.get('user'), null, 'a sessão chega inválida, sem entrar sozinha')
+})
+
+test('login sem saída concorrente continua valendo, mesmo tendo chamado beginLogin', async () => {
+  const store = new SessionStore()
+  beginSignOut()
+  beginLogin()
+  await store.set('user', JSON.stringify({ hello: 'world' }))
+  assert.notEqual(await store.get('user'), null)
+})
+
+test('endSignOut também limpa a marca de início do login', async () => {
+  const store = new SessionStore()
+  beginSignOut()
+  beginLogin()
+  signOutSent()
+  endSignOut()
+  await store.set('user', JSON.stringify({ hello: 'world' }))
+  assert.notEqual(await store.get('user'), null)
 })

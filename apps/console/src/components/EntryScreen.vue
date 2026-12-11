@@ -32,7 +32,10 @@ const unconfigured = authMode() === 'unconfigured'
 const text = computed(() => {
   if (unconfigured) return t('auth.unconfigured')
   if (auth.leaving) return t('auth.signingOut')
-  if (auth.loginFailed) return auth.error === 'interrupted' ? t('auth.notCompleted') : t('auth.identityError')
+  if (auth.loginFailed) {
+    if (auth.error === 'elsewhere') return t('auth.signedOut')
+    return auth.error === 'interrupted' ? t('auth.notCompleted') : t('auth.identityError')
+  }
   if (waiting.value) return t('auth.signedOut')
   return (!retried.value && props.message) || t('auth.signingIn')
 })

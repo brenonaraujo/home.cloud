@@ -1,6 +1,6 @@
 import { InMemoryWebStorage, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { oidcSettings } from './auth.js'
-import { endSignOut, holdSignOut, signOutHeld, signOutSent } from './sign-out-mark.mjs'
+import { beginLogin, endSignOut, holdSignOut, signOutHeld, signOutSent } from './sign-out-mark.mjs'
 
 function within(ms, promise) {
   let timer
@@ -39,6 +39,8 @@ export async function redirectToProvider(manager, returnTo, ms, { signal, hasSes
       on(window, 'pageshow', (event) => event.persisted && resolve())
       redirecting = true
       const prompt = signOutHeld() ? { prompt: 'login' } : {}
+      // Antes de ir ao provedor: a sessão que voltar grava a marca de agora, não a de quando chegar.
+      beginLogin()
       manager.signinRedirect({ state: { returnTo }, ...prompt }).catch(reject)
     })
     await Promise.race([within(ms, restored), cancelled]).catch((err) => {

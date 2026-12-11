@@ -47,7 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
   const leaving = ref(false)
 
   const isAuthenticated = computed(() => Boolean(user.value?.access_token || user.value?.id_token))
-  const loginFailed = computed(() => error.value === 'login_new' || error.value === 'interrupted')
+  const loginFailed = computed(() => error.value === 'login_new' || error.value === 'interrupted' || error.value === 'elsewhere')
   const displayName = computed(() => profileName(user.value?.profile))
   const email = computed(() => user.value?.profile?.email || '')
   const username = computed(() => user.value?.profile?.preferred_username || '')
@@ -88,7 +88,8 @@ export const useAuthStore = defineStore('auth', () => {
       attempt?.abort()
       clearEntitlement()
       user.value = null
-      error.value = identityFailureKind('interrupted')
+      // Sessão perdida sem este login ter tentado nada: outra aba encerrou de verdade, não falhou.
+      error.value = identityFailureKind('elsewhere')
     } else if (current.profile.sub === user.value?.profile.sub) {
       user.value = current
     } else {
