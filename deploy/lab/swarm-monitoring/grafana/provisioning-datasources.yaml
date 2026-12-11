@@ -1,0 +1,13 @@
+# Copiado de /etc/grafana/provisioning/datasources/ da imagem
+# portainer/template-swarm-monitoring:grafana-9.5.2 (lido do container no ar).
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    orgId: 1
+    url: http://prometheus:9090
+    version: 1
+    editable: true
+    isDefault: false
