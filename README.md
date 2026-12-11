@@ -21,6 +21,7 @@ Implementação de referência em produção (lab Brenon): identidade, catálogo
 | 9 | [docs/papers.md](./docs/papers.md) | Bibliografia. |
 | 10 | [docs/self-hosting.md](./docs/self-hosting.md) | Como rodar o console numa instalação própria e quais variáveis o código aceita. |
 | 11 | [SECURITY.md](./SECURITY.md) | Como relatar um problema de segurança em particular. |
+| 12 | [CONTRIBUTING.md](./CONTRIBUTING.md) | Como propor uma mudança: ambiente local, padrões e PR. |
 
 Se só tiver dois minutos: leia o diagrama em [ARCHITECTURE.md](./ARCHITECTURE.md) e a tabela de taxonomia.
 

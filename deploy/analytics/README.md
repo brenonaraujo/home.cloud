@@ -10,11 +10,11 @@ Sem cookies e sem terceiros: o dado fica no PostgreSQL desta stack.
 | Peça | Valor |
 |------|-------|
 | Hostname | `https://analytics.brenon.cloud` |
-| Stack Portainer | `analytics`, id 203, endpoint 3 (arquivo: `stack.yml`) |
+| Stack Portainer | `analytics`, id `<STACK_ID>`, endpoint `<ENDPOINT_ID>` (arquivo: `stack.yml`) |
 | Imagem | `ghcr.io/umami-software/umami:3.5.0` (oficial, pública, tag fixa) |
 | Banco | `postgres:18.4-alpine` próprio, volume `analytics_postgres_data`, nó com label `vserver` |
 | Limites | Umami 768M / 1 CPU; PostgreSQL 512M / 1 CPU |
-| Origem do túnel | `http://192.168.1.104:18092` (ingress do Swarm → `sso:4180`, o oauth2-proxy). No lab a malha só responde no nó que roda a task |
+| Origem do túnel | `http://<NODE_IP>:18092` (ingress do Swarm → `sso:4180`, o oauth2-proxy). No lab a malha só responde no nó que roda a task |
 | Túnel | `home-server`, hostname explícito **acima** de `*.brenon.cloud` |
 | DNS | CNAME `analytics` → `<uuid do túnel>.cfargotunnel.com`, proxied |
 | Catálogo | serviço `analytics` no control plane, só `brenon-admins`; e `analytics` no catálogo de identidade (`brenon-cloud-identity`) |

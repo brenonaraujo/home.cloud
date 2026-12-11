@@ -57,7 +57,7 @@ Live stack must pull that image (`CONSOLE_IMAGE_TAG` = `vX.Y.Z` or `sha-<git>`),
 
 **Operator (once, not in git):**
 
-- Portainer → stack `brenon-console` (endpoint 3) → enable webhook; copy URL.
+- Portainer → stack `brenon-console` (endpoint `<ENDPOINT_ID>`) → enable webhook; copy URL.
 - GitHub → Settings → Secrets and variables → Actions → `PORTAINER_WEBHOOK_CONSOLE` = that URL.
 - Registry Portainer `github-registry` can pull the package (public, or creds that can pull).
 - Do not commit the webhook URL.

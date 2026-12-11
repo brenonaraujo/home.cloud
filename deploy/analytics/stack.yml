@@ -4,7 +4,7 @@
 # por todos os produtos; quem vê o painel é staff).
 #
 # Este arquivo é a intenção versionada; quem aplica é o Portainer (stack
-# `analytics`, endpoint 3) pelo `create-stack.sh` ao lado.
+# `analytics`, endpoint `<ENDPOINT_ID>`) pelo `create-stack.sh` ao lado.
 #
 # Variáveis da stack (ambiente do Portainer, nunca no git):
 #   POSTGRES_PASSWORD      senha do banco (gerada uma vez)
