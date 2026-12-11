@@ -17,7 +17,7 @@ export const ENROLLMENT_FLOW = enrollmentFlow()
 export const PROVIDER_TIMEOUT_SECONDS = 10
 export const PROVIDER_TIMEOUT_MS = PROVIDER_TIMEOUT_SECONDS * 1000
 
-const FAILURES = new Set(['login_new', 'interrupted', 'session'])
+const FAILURES = new Set(['login_new', 'interrupted', 'session', 'elsewhere'])
 
 /**
  * `live`: login real. `preview`: sessão fixture, só com VITE_OIDC_LIVE=0.

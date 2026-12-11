@@ -149,6 +149,9 @@ test('sair em uma aba tira a conta da outra, que continua no lugar e pede login'
   await open(other)
   await signOutFully(page)
   await retry(other).waitFor()
+  // F3: a sessão terminou de verdade em outra aba; não é um login novo que falhou.
+  await other.getByText('You signed out of the console.').waitFor()
+  assert.equal(await other.getByText('Sign-in was not completed.').count(), 0)
   assert.equal(await shell(other).count(), 0)
   assert.equal(await stored(other), null)
   assert.equal(net.count('endSession') + net.count('site'), 1, 'só a aba do Sair navega')
