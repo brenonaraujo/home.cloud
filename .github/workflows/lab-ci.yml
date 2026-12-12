@@ -45,9 +45,10 @@ jobs:
           S=.github/scripts/lab_stacks.py
           # Config/imagem/segredo: pastas tocadas (ou todas, se o pipeline mudou).
           stacks=$(python3 "$S" changed --base "$BASE" --head "$HEAD" --all-on-tooling)
-          # Trivy: só as pastas tocadas de fato (mudança no pipeline não
-          # bloqueia por CVE de stack que o PR não mexe).
-          direct=$(python3 "$S" changed --base "$BASE" --head "$HEAD")
+          # Trivy: só as pastas cujo stack.yml mudou (é onde as imagens moram);
+          # mudança no pipeline, em doc ou em config não bloqueia por CVE de
+          # imagem que o PR não mexe.
+          direct=$(python3 "$S" changed --base "$BASE" --head "$HEAD" --stack-file-only)
           echo "Stacks no PR: $stacks (Trivy: $direct)"
           images='[]'
           fail=0

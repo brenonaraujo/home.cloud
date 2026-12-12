@@ -3,9 +3,11 @@
 
 Sem dependências fora da stdlib. Subcomandos:
 
-  changed --base SHA --head SHA [--all-on-tooling]
+  changed --base SHA --head SHA [--all-on-tooling] [--stack-file-only]
       JSON com as stacks (pastas deploy/lab/<x>/ com stack.yml) tocadas no diff.
       Com --all-on-tooling, mudança no próprio pipeline devolve todas.
+      Com --stack-file-only, só conta stack.yml (é onde as imagens moram:
+      mudança só em doc/config não pede Trivy).
   matrix STACK...
       JSON para `strategy.matrix.include`: name, kind, secret, smoke_url.
   fake-env STACK
@@ -213,6 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--base", default="")
     c.add_argument("--head", default="HEAD")
     c.add_argument("--all-on-tooling", action="store_true")
+    c.add_argument("--stack-file-only", action="store_true")
     m = sub.add_parser("matrix")
     m.add_argument("stacks", nargs="*")
     f = sub.add_parser("fake-env")
@@ -227,10 +230,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.cmd == "changed":
         paths = git_changed(a.base, a.head)
+        if a.stack_file_only:
+            paths = [p for p in paths if p.endswith("/stack.yml")]
         if a.all_on_tooling and any(p in TOOLING for p in paths):
-            print(json.dumps(all_stacks()))
+            print(json.dumps(all_stacks(LAB)))
         else:
-            print(json.dumps(stacks_from_paths(paths)))
+            print(json.dumps(stacks_from_paths(paths, LAB)))
         return 0
     if a.cmd == "matrix":
         print(json.dumps(matrix(a.stacks)))

@@ -5,8 +5,8 @@ Refs: HCS#36.
 
 | Peça | Valor |
 |------|-------|
-| Forma no ar | **serviço avulso** do Swarm `cloudflared-tunnel` (`docker service create`), não é stack |
-| Imagem no ar | `cloudflare/cloudflared:2026.8.3` |
+| Forma no ar | **stack Git** `cloudflared` (serviço `cloudflared_cloudflared`); o serviço avulso `cloudflared-tunnel` foi removido |
+| Imagem no ar | `cloudflare/cloudflared:2026.12.0` (tag + digest) |
 | Modo | `global` nos nós com label `core == true`, rede `host` |
 | Segredo | secret Swarm externo `cf_tunnel_token` → `/run/secrets/tunnel_token` |
 
@@ -26,21 +26,16 @@ privado de segurança, não aqui.
 
 Nenhuma. O token é o secret `cf_tunnel_token`, que já existe no Swarm.
 
-## Aplicar (dono, com bancada)
+## Estado (aplicado em 2026-12-11)
 
-Nada aqui foi aplicado: este PR só versiona.
+Caminho seguido: **virar stack**. A stack Git `cloudflared` subiu ao lado do
+avulso; os conectores novos registraram 4 conexões por nó; só então o
+`cloudflared-tunnel` avulso foi removido. Hostnames do lab conferidos antes e
+depois (todos 200), sem queda.
 
-Dois caminhos:
+Mudanças daqui para a frente: PR neste arquivo → `lab-ci` → merge →
+`lab-deploy` chama o webhook (`PORTAINER_WEBHOOK_CLOUDFLARED`) e faz o smoke
+em `https://brenon.cloud/`. `update_config: stop-first` troca um nó por vez.
 
-- **Só a imagem, sem virar stack** (menor risco):
-  `docker service update --image cloudflare/cloudflared:2026.12.0 cloudflared-tunnel`.
-  `stop-first` derruba um conector por nó de cada vez; o túnel segue
-  pelos outros.
-- **Virar stack** (`cloudflared`, este `stack.yml`): cria o serviço
-  `cloudflared_cloudflared` ao lado do avulso. Os dois conectam no mesmo
-  túnel (réplicas do mesmo token). Depois de ver os conectores novos
-  *healthy* no painel da Cloudflare, remover o avulso
-  (`docker service rm cloudflared-tunnel`).
-
-Conferir: conectores do túnel `home-server` saudáveis e um hostname do
-lab respondendo (ex.: `grafana.brenon.cloud`).
+Volta: recriar o serviço avulso a partir do spec salvo pelo operador (fora do
+git) e só então remover a stack.
