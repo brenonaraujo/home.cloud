@@ -25,7 +25,8 @@ permissions: {}
 
 # Product tags (v0.1.0…), not harness VERSION (1.15.x).
 # Conventional Commits on the squash merge: feat → minor, fix → patch, ! → major.
-# docs/chore/ci/test do not cut a release. See docs/adr/0003-semver-github-release.md
+# Only merges that touch apps/console or platform/spa-nginx cut a release; there,
+# docs/chore/ci/test/refactor cut a patch. See docs/adr/0003-semver-github-release.md
 #
 # GITHUB_TOKEN tag create does not re-trigger workflows. Console GHCR + webhook
 # run in this same workflow after the tag exists (or on an exact tag push).
@@ -52,10 +53,33 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # O release do console sai quando o merge mexe no que vai para a imagem
+      # (apps/console, platform/spa-nginx). Mudança só em deploy/lab, harness ou
+      # docs não corta versão (o deploy dessas pastas é do lab-deploy.yml).
+      # Dentro do console, chore/docs/ci/test/refactor também publicam, como patch:
+      # o dono quer o console no ar depois de cada merge.
+      - name: Did the merge touch the console image?
+        id: paths
+        run: |
+          set -euo pipefail
+          if git rev-parse --verify -q "${GITHUB_SHA}^" >/dev/null; then
+            changed="$(git diff --name-only "${GITHUB_SHA}^" "${GITHUB_SHA}")"
+          else
+            changed="$(git show --name-only --pretty=format: "${GITHUB_SHA}")"
+          fi
+          if grep -qE '^(apps/console|platform/spa-nginx)/' <<<"$changed"; then
+            echo "console=true" >> "$GITHUB_OUTPUT"
+            echo "console image inputs changed"
+          else
+            echo "console=false" >> "$GITHUB_OUTPUT"
+            echo "release skip: nothing under apps/console or platform/spa-nginx"
+          fi
       - name: Create GitHub Release from Conventional Commit
         id: cut
+        if: steps.paths.outputs.console == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_DEFAULT_BUMP: patch
         run: |
           set -euo pipefail
           out="$(bash .github/scripts/semver-release.sh | tee /dev/stderr)"

@@ -35,6 +35,13 @@ case "$type" in
   fix|perf) bump=patch ;;
 esac
 [ "$breaking" = 1 ] && bump=major
+# RELEASE_DEFAULT_BUMP (patch|minor) turns a no-bump type into a release; the
+# release workflow sets it when the merge touched the console image.
+if [ "$bump" = skip ] && [ "$breaking" = 0 ]; then
+  case "${RELEASE_DEFAULT_BUMP:-}" in
+    patch|minor) bump="$RELEASE_DEFAULT_BUMP" ;;
+  esac
+fi
 [ "$bump" = skip ] && skip "type=$type (no version bump)"
 
 last="$(git tag -l 'v[0-9]*' --sort=v:refname | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | tail -1 || true)"
