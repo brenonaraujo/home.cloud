@@ -4,8 +4,8 @@ Servidor do Portainer EE do lab. Refs: HCS#54. Par: [`../portainer-agent`](../po
 
 | Peça | Valor |
 |------|-------|
-| Forma no ar | **container avulso** `portainer` no nó manager (`docker run`), não é stack |
-| Imagem no ar | `portainer/portainer-ee:latest`, versão 2.39.5 LTS (`GET /api/system/version`) |
+| Forma no ar | **container avulso** `portainer` no nó manager, recriado com os rótulos do Compose (projeto `portainer`), não é stack |
+| Imagem no ar | `portainer/portainer-ee:2.45.5` com digest (= `stack.yml`), aplicada em 2026-12-11 |
 | Portas | `9443` (UI/API, TLS próprio), `8005→8000` (túnel Edge) |
 | Dados | volume `portainer_data` em `/data`; socket do Docker |
 
@@ -32,7 +32,12 @@ Nenhuma. Licença, usuários e endpoints vivem no volume `/data`.
 
 ## Aplicar (dono, no nó manager, com bancada)
 
-Nada aqui foi aplicado: este PR só versiona.
+**Aplicado em 2026-12-11** (detalhes na issue privada). Como não há acesso
+ao nó por SSH, a troca foi feita por um container auxiliar (`docker` CLI com o
+socket do Docker) criado pela API do Portainer: ele para o servidor, copia o
+banco para um backup frio, sobe a imagem nova com as mesmas portas e volumes e
+volta sozinho para a versão anterior se a nova não responder. Indisponibilidade
+da API: cerca de 4 s. O roteiro abaixo continua valendo para quem tem o nó.
 
 1. Backup: *Settings → Backup* no Portainer (ou cópia do volume
    `portainer_data` com o container parado). A 2.45 migra o banco na
