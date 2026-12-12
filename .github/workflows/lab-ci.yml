@@ -1,0 +1,131 @@
+name: lab-ci
+on:
+  pull_request:
+    paths:
+      - 'deploy/lab/**'
+      - '.github/workflows/lab-ci.yml'
+      - '.github/workflows/lab-deploy.yml'
+      - '.github/scripts/lab_stacks.py'
+      - '.github/scripts/lab_stacks_test.py'
+
+permissions: {}
+
+concurrency:
+  group: lab-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# Validação das stacks de infra em deploy/lab/<stack>/stack.yml (fluxo em
+# deploy/lab/README.md). Só as pastas tocadas no PR; mudança no próprio
+# pipeline valida config/imagem/segredo de todas (Trivy segue só nas tocadas).
+# Nada aqui toca o Portainer nem lê segredo.
+
+jobs:
+  stacks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      stacks: ${{ steps.check.outputs.stacks }}
+      images: ${{ steps.check.outputs.images }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Testes do lab_stacks.py
+        run: python3 .github/scripts/lab_stacks_test.py
+      - name: Config (Env falso), imagem tag+digest, segredo literal
+        id: check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          S=.github/scripts/lab_stacks.py
+          # Config/imagem/segredo: pastas tocadas (ou todas, se o pipeline mudou).
+          stacks=$(python3 "$S" changed --base "$BASE" --head "$HEAD" --all-on-tooling)
+          # Trivy: só as pastas tocadas de fato (mudança no pipeline não
+          # bloqueia por CVE de stack que o PR não mexe).
+          direct=$(python3 "$S" changed --base "$BASE" --head "$HEAD")
+          echo "Stacks no PR: $stacks (Trivy: $direct)"
+          images='[]'
+          fail=0
+          for s in $(jq -r '.[]' <<<"$stacks"); do
+            echo "::group::$s"
+            kind=$(python3 "$S" matrix "$s" | jq -r '.[0].kind')
+            env_file="$RUNNER_TEMP/$s.env"
+            rendered="$RUNNER_TEMP/$s.rendered.yml"
+            python3 "$S" fake-env "$s" > "$env_file"
+            if ! (
+              cd "deploy/lab/$s"
+              set -a
+              # shellcheck disable=SC1090
+              . "$env_file"
+              set +a
+              if [ "$kind" = compose ]; then
+                docker compose -f stack.yml config > "$rendered"
+              else
+                docker stack config -c stack.yml > "$rendered"
+              fi
+            ); then
+              echo "::error file=deploy/lab/$s/stack.yml::$s: config inválida ($kind)"
+              fail=1
+            fi
+            if refs=$(python3 "$S" check-images "$rendered" --list); then
+              echo "$s: imagens fixadas por tag+digest"
+            else
+              fail=1
+            fi
+            if jq -e --arg s "$s" 'index($s) != null' <<<"$direct" >/dev/null; then
+              images=$(jq -cn --argjson a "$images" --argjson b "${refs:-[]}" '$a + $b | unique')
+            fi
+            echo "::endgroup::"
+          done
+          # Segredo literal: varre deploy/lab inteiro (barato e pega README/SQL também).
+          python3 "$S" check-secrets deploy/lab || fail=1
+          echo "stacks=$stacks" >> "$GITHUB_OUTPUT"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          exit "$fail"
+
+  trivy:
+    needs: [stacks]
+    if: needs.stacks.outputs.images != '' && needs.stacks.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.stacks.outputs.images) }}
+    name: trivy (${{ matrix.image }})
+    steps:
+      - name: Trivy (falha em CRITICAL com correção)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}
+          scan-type: image
+          scanners: vuln
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          timeout: 25m0s
+
+  # Um check só para proteção de branch: verde se tudo acima passou ou pulou.
+  lab-ci:
+    needs: [stacks, trivy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Resultado
+        env:
+          STACKS: ${{ needs.stacks.result }}
+          TRIVY: ${{ needs.trivy.result }}
+        run: |
+          echo "stacks=$STACKS trivy=$TRIVY"
+          [ "$STACKS" = success ] || exit 1
+          [ "$TRIVY" = success ] || [ "$TRIVY" = skipped ] || exit 1

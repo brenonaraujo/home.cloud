@@ -18,6 +18,11 @@
 
 version: "3.8"
 
+# GitOps (deploy/lab/README.md): stack Git no Portainer + webhook.
+x-lab:
+  kind: swarm
+  smoke_url: https://brenon.cloud/
+
 services:
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254

@@ -25,6 +25,11 @@
 
 version: "3.8"
 
+# GitOps (deploy/lab/README.md): stack Git no Portainer + webhook.
+x-lab:
+  kind: swarm
+  smoke_url: https://grafana.brenon.cloud/api/health
+
 services:
   grafana:
     # HCS#55: era portainer/template-swarm-monitoring:grafana-9.5.2
