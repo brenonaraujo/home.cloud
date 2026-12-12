@@ -8,7 +8,7 @@ Refs: HCS#55 (`portainer/template-swarm-monitoring`), HCS#59 (`cadvisor`).
 
 | Peça | Valor |
 |------|-------|
-| Stack Portainer | `swarm-monitoring`, id `<STACK_ID>`, endpoint `<ENDPOINT_ID>`, tipo Swarm, editor web (sem git) |
+| Stack Portainer | `swarm-monitoring`, tipo Swarm, **stack Git** (este `stack.yml`, webhook + polling 5 min; ver `../README.md`) |
 | Arquivo | `stack.yml` + `grafana/*.yaml` (provisionamento) + `prometheus/prometheus.yml.example` (modelo) |
 | Grafana | porta 3000 (ingress), nó manager com label `monitoring` |
 | Prometheus | sem porta publicada; config no nó em `/etc/prometheus` (bind) |
@@ -64,26 +64,19 @@ privado de segurança, não aqui.
 | `GRAFANA_USER` | admin local do Grafana. Só vale no primeiro boot do banco. Hoje a stack não define nenhuma variável (fica vazio) |
 | `GRAFANA_PASSWORD` | senha desse admin. Idem |
 
-## Aplicar (dono, com bancada)
+## Estado (aplicado em 2026-12-11)
 
-Nada aqui foi aplicado: este PR só versiona.
+A stack foi recriada como stack Git com o mesmo nome (volumes preservados):
+Grafana 13.4.0, Prometheus 3.13.7, cAdvisor 0.61.1 e node-exporter 1.13.1 no
+ar. O Grafana migrou o banco na largada (4 painéis, 0 rejeitados); os alvos do
+Prometheus estão `up`; `/api/health` 200 e o login redireciona para o
+Authentik. `GRAFANA_OAUTH_CLIENT_SECRET` está no Env da stack.
 
-1. **Backup**: dos volumes `swarm-monitoring_grafana-data` e
-   `swarm-monitoring_prometh_data` (parar o serviço ou snapshot do disco).
-2. **Configs**: a stack é de editor web, e `configs.*.file` só funciona
-   com o arquivo ao lado. Dois caminhos:
-   - trocar a stack para *Repository* (git, `deploy/lab/swarm-monitoring/stack.yml`); ou
-   - criar antes os configs no Swarm (`docker config create
-     swarm-monitoring_grafana_datasources grafana/provisioning-datasources.yaml`,
-     idem dashboards) e marcá-los `external: true` no YAML colado.
-3. **Ambiente**: preencher `GRAFANA_OAUTH_CLIENT_SECRET` no ambiente da
-   stack (sem imprimir o valor).
-4. **prometheus.yml**: nada muda; a sintaxe atual (só `static_configs`)
-   vale no Prometheus 3. `prometheus/prometheus.yml.example` é o modelo
-   sem IPs, para reconstruir o arquivo do nó se for preciso.
-5. Atualizar a stack. Conferir: `grafana.brenon.cloud` entra pelo
-   Authentik e mostra os dois painéis com dados; alvos `UP` em
-   *Status → Targets* do Prometheus.
+Mudanças daqui para a frente: PR neste arquivo → `lab-ci` → merge →
+`lab-deploy` chama o webhook (`PORTAINER_WEBHOOK_SWARM_MONITORING`).
+
+Volta: restaurar o volume `swarm-monitoring_grafana-data` do backup do
+operador e reaplicar a stack com as imagens antigas.
 
 ### Riscos conhecidos da troca
 

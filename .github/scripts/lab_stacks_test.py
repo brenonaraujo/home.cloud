@@ -113,6 +113,16 @@ class Stacks(unittest.TestCase):
         got = ls.stacks_from_paths([f"{r}/a-b/stack.yml", f"{r}/README.md", f"{r}/c/x/y.yaml", "outro/z"], self.root)
         self.assertEqual(got, ["a-b", "c"])
 
+    def test_stack_file_only(self):
+        import unittest.mock as m
+        r = self.root.as_posix()
+        with m.patch.object(ls, "git_changed", return_value=[f"{r}/a-b/README.md", f"{r}/a-b/x.sql", f"{r}/c/stack.yml"]), \
+             m.patch.object(ls, "LAB", self.root), m.patch("builtins.print") as out:
+            ls.main(["changed", "--base", "x", "--head", "y", "--stack-file-only"])
+            self.assertEqual(out.call_args[0][0], '["c"]')
+            ls.main(["changed", "--base", "x", "--head", "y"])
+            self.assertEqual(out.call_args[0][0], '["a-b", "c"]')
+
     def test_pasta_apagada_sai(self):
         self.assertEqual(ls.stacks_from_paths([f"{self.root.as_posix()}/sumiu/stack.yml"], self.root), [])
 

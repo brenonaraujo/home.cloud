@@ -1,6 +1,6 @@
 -- HCS#73: papel próprio do n8n no Postgres compartilhado, sem superusuário.
 --
--- NÃO roda sozinho e não foi executado. Quem roda é o dono (ou um serviço one-off
+-- NÃO roda sozinho. Executado em 2026-12-11 com n8n_user=n8n_app. Quem roda é o dono (ou um serviço one-off
 -- revisado), conectado como um papel administrador do cluster, com psql >= 15
 -- (usa \getenv). Idempotente: pode rodar de novo sem efeito colateral; a cada
 -- rodada reafirma atributos, senha, posse e permissões.

@@ -22,8 +22,8 @@ flowchart LR
 ```
 
 1. **PR** que toca `deploy/lab/**` roda `.github/workflows/lab-ci.yml`, só nas
-   pastas alteradas (mudança no próprio pipeline valida todas, menos o Trivy,
-   que fica nas pastas tocadas):
+   pastas alteradas (mudança no próprio pipeline valida todas; o Trivy roda
+   nas pastas cujo `stack.yml` mudou, que é onde as imagens moram):
    - `docker stack config` (ou `docker compose config` quando `kind: compose`)
      com Env **falso**: toda `${VAR}` citada recebe um valor inventado, então
      `${VAR:?}` sem padrão não quebra a validação e nenhum segredo é lido;
@@ -45,6 +45,18 @@ flowchart LR
    repo, ref `refs/heads/main`, compose path `deploy/lab/<stack>/stack.yml`,
    com GitOps updates = **webhook** + **polling de 5 min** (rede de segurança
    se o webhook falhar ou o secret faltar). Repo público: sem credencial.
+
+## Estado das stacks
+
+| Pasta | No Portainer | Webhook no repo |
+|-------|--------------|-----------------|
+| `authentik` | stack Git | `PORTAINER_WEBHOOK_AUTHENTIK` |
+| `cloudflared` | stack Git (o serviço avulso saiu) | `PORTAINER_WEBHOOK_CLOUDFLARED` |
+| `n8n` | stack Git | `PORTAINER_WEBHOOK_N8N` |
+| `proxy-manager` | stack Git (Compose) | `PORTAINER_WEBHOOK_PROXY_MANAGER` |
+| `swarm-monitoring` | stack Git | `PORTAINER_WEBHOOK_SWARM_MONITORING` |
+| `evolution-api` | editor web (migração pendente) | — |
+| demais | ver o README da pasta | — |
 
 ## Metadados da stack
 

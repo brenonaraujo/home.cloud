@@ -4,9 +4,9 @@ Nginx Proxy Manager. Refs: HCS#39.
 
 | Peça | Valor |
 |------|-------|
-| Stack Portainer | `proxy-manager`, id `<STACK_ID>`, endpoint `<ENDPOINT_ID>`, tipo **Compose** (não Swarm), editor web |
+| Stack Portainer | `proxy-manager`, tipo **Compose** (não Swarm), **stack Git** (webhook + polling 5 min; ver `../README.md`) |
 | Forma no ar | container `proxy-manager-app-1` no nó manager |
-| Imagem no ar | `jc21/nginx-proxy-manager:latest` = 2.12.3 (build de 2025-03-12) |
+| Imagem no ar | `jc21/nginx-proxy-manager:2.17.1` (tag + digest) |
 | Portas | `80`, `443` e `81` (painel de admin) |
 | Dados | binds no nó: `/etc/nginx/proxy-manager/data` → `/data`, `/etc/nginx/letsencrypt` |
 
@@ -26,19 +26,13 @@ privado de segurança, não aqui.
 
 Nenhuma.
 
-## Aplicar (dono, com bancada)
+## Estado (aplicado em 2026-12-11)
 
-Nada aqui foi aplicado: este PR só versiona. Se o serviço for desligado
-(decisão na HCS#39), esta pasta sai junto.
+Recriada como stack Git (Compose) com o mesmo nome; o container voltou com a
+2.17.1, as migrações de banco rodaram na largada e o painel (porta 81) e a
+porta 80 respondem. Backup de `/data` e `/etc/letsencrypt` feito antes, fora
+do git. Nenhum certificado usa desafio DNS.
 
-Se continuar:
+Se o serviço for desligado (decisão na issue privada), esta pasta sai junto.
 
-1. Backup de `/etc/nginx/proxy-manager/data` e `/etc/nginx/letsencrypt`
-   (container parado). A 2.13.3 traz migração de banco: voltar para
-   2.12 só restaurando esse backup.
-2. A 2.15 trocou a base para Debian Trixie e atualizou Certbot/Python; a
-   2.17 mudou os plugins DNS EdgeDNS, Beget e Infomaniak. Conferir se
-   algum certificado usa desafio DNS.
-3. Atualizar a stack no Portainer com este `stack.yml` (só a linha da
-   imagem muda) e puxar a imagem.
-4. Conferir painel, hosts e renovação de certificados.
+Volta: restaurar `/data` do backup e reaplicar com a imagem 2.12.3.

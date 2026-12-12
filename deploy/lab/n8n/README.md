@@ -8,7 +8,7 @@ correções das issues #49 e #73 do repositório privado de segurança da casa
 
 | Peça | Valor |
 |------|-------|
-| Stack Portainer | `n8n`, id `<STACK_ID>`, endpoint `<ENDPOINT_ID>` |
+| Stack Portainer | `n8n`, **stack Git** (webhook + polling 5 min; ver `../README.md`) |
 | Imagem | `docker.io/n8nio/n8n:2.50.9@sha256:04712e5f…c573` (tag + digest) |
 | Entrada | só o `sso` (oauth2-proxy) publica porta (`5678` → `4180`); o `server` não publica nada |
 | Banco | Postgres compartilhado do lab (`<DB_HOST>:5432`), banco `n8n_db` |
@@ -50,7 +50,7 @@ O arquivo usa `${VAR:?…}`: sem a variável, o deploy falha antes de subir
 O n8n passa a entrar no Postgres compartilhado com um papel próprio, de
 privilégio mínimo (detalhes do achado na issue privada). A correção:
 
-1. `create-role.sql` (idempotente, **não executado**): cria o papel novo
+1. `create-role.sql` (idempotente, **executado em 2026-12-11** com `n8n_app`): cria o papel novo
    (sugestão: `n8n_app`), sem `SUPERUSER`/`CREATEDB`/`CREATEROLE`/`REPLICATION`/
    `BYPASSRLS`, dono só do `n8n_db` e de tudo no schema `public` desse banco;
    tira `CONNECT` de `PUBLIC` nesse banco. Conferência no fim: 0 objetos com
@@ -63,22 +63,23 @@ privilégio mínimo (detalhes do achado na issue privada). A correção:
    inventados: duas rodadas seguidas, o papel novo grava, não cria banco e não
    é superusuário.
 
-## Aplicar em produção (dono; nada disto foi feito)
+## Estado (aplicado em 2026-12-11)
 
-1. Backup do `n8n_db` (`pg_dump`) e do volume `n8n_data` antes de tudo.
-2. Rodar `create-role.sql` como administrador do cluster (instruções no topo
-   do arquivo). Guardar a senha nova em `~/.hermes/secrets`.
-3. No Env da stack `n8n`, criar as variáveis da tabela acima, com
-   `N8N_DB_USER` = papel novo. Trocar o texto da stack por este `stack.yml`
-   (isso também remove o serviço temporário `copia_hcs29`, previsto na HCS#15;
-   a cópia no volume continua lá).
-4. Depois do redeploy: `/healthz` 200, login pelo Authentik, um workflow de
-   teste, abrir uma credencial (prova que a chave de cifra no volume segue a
-   mesma).
-5. Só então tratar o papel antigo (rebaixar ou remover), conferindo antes, pela
-   tabela da leitura L1 da HCS#73, que nenhum outro serviço o usa.
-6. Rotacionar `N8N_SSO_COOKIE_SECRET` e `N8N_OIDC_CLIENT_SECRET` ao passar
-   para o Env da stack (regra da HCS#9).
+1. Backup do `n8n_db` (`pg_dump -Fc`) e do volume `n8n_n8n_data`, fora do git.
+2. `create-role.sql` rodado como administrador do cluster com
+   `n8n_user=n8n_app`: 0 objetos com outro dono, banco do `n8n_app`,
+   `papel_super = f`.
+3. Stack recriada como stack Git com o Env da tabela acima
+   (`N8N_DB_USER=n8n_app`). O serviço temporário `copia_hcs29` saiu junto (o
+   volume dele continua).
+4. `N8N_OIDC_CLIENT_SECRET` (provider `n8n` no Authentik) e
+   `N8N_SSO_COOKIE_SECRET` foram **rotacionados** na passagem para o Env.
+5. Conferido: `/healthz` 200; `/` redireciona para o Authentik com
+   `client_id=n8n`; o token endpoint aceita o secret novo; o n8n conecta como
+   `n8n_app` e executa workflows (execuções `success` depois da troca).
+
+Falta (dono): tratar o papel antigo (rebaixar ou remover) depois de conferir,
+pela leitura L1 da issue privada, que nenhum outro serviço o usa.
 
 **Volta:** reaplicar a stack com as variáveis apontando para o papel antigo.
 O banco não muda de esquema nesta troca.
