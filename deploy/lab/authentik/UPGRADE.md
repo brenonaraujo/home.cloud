@@ -1,13 +1,14 @@
 # Atualização do Authentik por etapas: 2025.8.x → 2026.8.7
 
 Roteiro para a stack `authentik-v2` deste diretório. Quem aplica é o dono,
-pelo Portainer, numa janela combinada. Nenhum passo abaixo foi rodado
-contra o lab por este PR.
+pelo Portainer, numa janela combinada. A etapa 0 (troca do arquivo, mesma
+versão) foi aplicada em 2026-12-11; as etapas 1 a 6, não.
 
 A mesma sequência de versões vale para a outra instalação do Authentik
-(a avulsa, fora do Portainer). Ela tem uma etapa a mais, o PostgreSQL 13
-→ 16 antes da 2025.10, e um roteiro próprio, ensaiado em bancada, no
-repositório privado de segurança.
+(a avulsa, fora do Portainer), e **ao mesmo tempo**: o server avulso usa o
+mesmo banco `authentik` desta stack (ver [README.md](./README.md)). O
+PostgreSQL 13 que veio com ela não é o banco dela, então a etapa de
+PostgreSQL 13 → 16 do roteiro de bancada não se aplica.
 
 ## Por que por etapas
 
@@ -82,8 +83,9 @@ membros do papel *authentik Read-only*.
    stack vão para o Env com os nomes do [README.md](./README.md). A
    primeira aplicação deste `stack.yml` é a etapa 0 (mesma versão de
    hoje), só para trocar o arquivo sem mudar de versão.
-9. **A outra instalação.** As duas param juntas na janela se algum dia
-   apontarem para o mesmo banco. Hoje os bancos são diferentes.
+9. **A outra instalação.** As duas usam o mesmo banco: o server avulso
+   para (ou troca de versão) junto com esta stack em **cada** etapa. Sem
+   isso, a etapa 1 em diante não começa.
 
 ## Na janela
 
@@ -98,6 +100,7 @@ wrk() { docker ps -q -f name=authentik-v2_authentik-worker | head -1; }
 
 ```sh
 docker service scale authentik-v2_authentik-server=0 authentik-v2_authentik-worker=0
+# e o server avulso, no nó dele (mesmo banco): docker stop <SERVER_AVULSO>
 # no nó do PostgreSQL compartilhado (cliente da mesma major do servidor):
 docker exec <CONTAINER_POSTGRES> pg_dump -U <PG_USER> -d authentik -Fc > authentik-pre-upgrade.dump
 docker exec <CONTAINER_POSTGRES> pg_dump -U <PG_USER> -d authentik -cC > authentik-pre-upgrade.sql

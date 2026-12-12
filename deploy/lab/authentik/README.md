@@ -14,21 +14,23 @@ no Portainer e sem nenhum segredo.
 | Volumes | `media` (ícones e marca), `custom-templates`, `certs` (só o worker) |
 | Placement | um nó fixo, por `node.hostname == ${AUTHENTIK_NODE}` |
 
-> **Há dois Authentik no lab.** O que atende o hostname público hoje é uma
-> instalação **fora do Portainer** (containers avulsos num nó, com
-> PostgreSQL próprio). Este diretório versiona só a stack `authentik-v2`
-> do Portainer, que usa **outro banco**. O roteiro da instalação avulsa,
-> ensaiado em bancada, fica no repositório privado de segurança (issue de
-> atualização do Authentik). Os dois precisam chegar à mesma versão, e a
-> decisão de manter só um é do dono.
+> **Há dois Authentik no lab, e um banco só.** O que atende o hostname
+> público é uma instalação **fora do Portainer** (só o server, em container
+> avulso num nó). A stack `authentik-v2` deste diretório roda o outro server
+> e o **único worker**. Os dois servers usam o **mesmo banco** `authentik`
+> do PostgreSQL compartilhado: o PostgreSQL 13 que acompanha a instalação
+> avulsa não é mais usado por ela. Consequência para a atualização: os dois
+> servers trocam de versão juntos, na mesma janela (um server velho contra
+> o banco migrado é o pior caso). Detalhes e a decisão de manter só um
+> ficam na issue privada de atualização do Authentik.
 
 ## Variáveis da stack
 
-Ficam no ambiente da stack no Portainer (**Env**), nunca no git. Hoje a
-stack no ar tem os valores escritos dentro do arquivo; antes de aplicar
-este `stack.yml` pela primeira vez, os valores precisam ir para o Env com
-estes nomes (sem trocar nenhum: a `AUTHENTIK_SECRET_KEY` nova invalidaria
-sessões, tokens e segredos cifrados).
+Ficam no ambiente da stack no Portainer (**Env**), nunca no git. A stack
+é uma stack Git do Portainer apontando para este `stack.yml` (`main`), com
+webhook e verificação a cada 5 minutos; os valores ficam no Env com estes
+nomes. Não trocar a `AUTHENTIK_SECRET_KEY`: a nova invalidaria sessões,
+tokens e segredos cifrados.
 
 | Variável | Obrigatória | Conteúdo |
 |----------|-------------|----------|
@@ -62,9 +64,9 @@ Diferença para o que está no ar, de propósito:
 | Conexões no PostgreSQL | — | sem Redis, o Authentik abre cerca de 50% mais conexões (notas da 2025.10) | conferir `max_connections` da instância compartilhada |
 | Proxy na frente | — | da 2026.8 em diante, `X-Forwarded-*` só vale vindo de rede confiável (padrão: 127/8, 10/8, 172.16/12, 192.168/16) | se o proxy conectar de fora dessas faixas, definir `AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS` |
 
-A outra instalação (a avulsa) roda PostgreSQL 13: **não suportado** a
-partir da 2025.10 (a imagem recusa subir: "PostgreSQL 14 or later is
-required"). Lá o banco sobe de major antes da etapa 2025.10.
+A outra instalação (a avulsa) usa o mesmo banco PostgreSQL 18; o
+PostgreSQL 13 que foi criado junto com ela não é mais o banco dela, e a
+etapa de PostgreSQL 13 → 16 do roteiro de bancada não se aplica.
 
 ## Pontos em aberto (do dono)
 
@@ -74,10 +76,12 @@ required"). Lá o banco sobe de major antes da etapa 2025.10.
   estrago possível de uma falha no worker.
 - O banco usa um papel compartilhado da instância de PostgreSQL. Um papel
   próprio, dono só do banco `authentik`, limita o alcance de uma falha.
-- Se a `authentik-v2` não tiver uso, parar a stack é mais simples que
-  atualizá-la.
+- Manter um server só (o da stack ou o avulso). A `authentik-v2` não pode
+  simplesmente parar: o worker dela é o único da instalação.
 
 ## Aplicar
 
-Este PR não aplica nada. Quem aplica é o dono, pelo Portainer, etapa por
-etapa, seguindo [UPGRADE.md](./UPGRADE.md).
+Etapa 0 do [UPGRADE.md](./UPGRADE.md) aplicada: a stack roda este
+`stack.yml` como stack Git, ainda na 2025.8.4 (`AUTHENTIK_IMAGE` fixado por
+digest, `AUTHENTIK_MEDIA_TARGET=/media`). As etapas 1 a 6 são só troca de
+Env, e só depois de decidir como o server avulso acompanha cada etapa.
