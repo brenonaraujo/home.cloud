@@ -83,12 +83,19 @@ jobs:
             echo "skipped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --max-time 600 "$WEBHOOK" || true)
-          echo "$STACK: webhook HTTP $code"
-          case "$code" in
-            200|204) ;;
-            *) echo "::error title=lab-deploy::$STACK: webhook respondeu HTTP $code"; exit 1 ;;
-          esac
+          # 409 = o Portainer já está implantando a stack (ex.: o polling de
+          # 5 min pegou o mesmo commit). Espera e tenta de novo; se persistir,
+          # o deploy em curso aplica o commit e o job só avisa.
+          for i in 1 2 3 4; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --max-time 600 "$WEBHOOK" || true)
+            echo "$STACK: webhook HTTP $code (tentativa $i)"
+            case "$code" in
+              200|204) exit 0 ;;
+              409) sleep 30 ;;
+              *) echo "::error title=lab-deploy::$STACK: webhook respondeu HTTP $code"; exit 1 ;;
+            esac
+          done
+          echo "::warning title=lab-deploy::$STACK: Portainer seguiu ocupado (409); o deploy em curso aplica o commit."
       - name: Smoke
         if: steps.hook.outputs.skipped != 'true' && matrix.smoke_url != ''
         env:
