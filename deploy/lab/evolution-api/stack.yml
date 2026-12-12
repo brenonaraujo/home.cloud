@@ -1,7 +1,9 @@
 # evolution-api — Evolution API (WhatsApp), Swarm do lab.
 #
 # Origem: stack `evolution-api` do Portainer (endpoint `<ENDPOINT_ID>`),
-# lida só com GET em 2026-12-11. O serviço no ar bate com o texto.
+# lida só com GET em 2026-12-11. O serviço no ar estava à frente do texto
+# guardado: os DATABASE_SAVE_* abaixo seguem o que roda (gravam conversas,
+# contatos e mensagens). LOG_LEVEL fica em `error` (no ar estava em DEBUG).
 #
 # Variáveis da stack (ambiente do Portainer, nunca no git; ver README.md):
 #   DATABASE_CONNECTION_URI  URI do PostgreSQL externo (usuário, senha, host)
@@ -9,6 +11,11 @@
 #   AUTHENTICATION_API_KEY   chave global da API
 #
 version: "3.8"
+
+# GitOps (deploy/lab/README.md): stack Git no Portainer + webhook.
+x-lab:
+  kind: swarm
+  smoke_url: https://evolution.clinicsy.app/
 
 services:
   evolution-api:
@@ -30,10 +37,10 @@ services:
       DATABASE_CONNECTION_URI: "${DATABASE_CONNECTION_URI:?defina DATABASE_CONNECTION_URI na stack}"
       DATABASE_CONNECTION_CLIENT_NAME: "evolution"
       DATABASE_SAVE_DATA_INSTANCE: "true"
-      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
-      DATABASE_SAVE_MESSAGE_UPDATE: "false"
-      DATABASE_SAVE_DATA_CONTACTS: "false"
-      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "true"
+      DATABASE_SAVE_DATA_CONTACTS: "true"
+      DATABASE_SAVE_DATA_CHATS: "true"
       DATABASE_SAVE_DATA_HISTORIC: "true"
       DATABASE_SAVE_DATA_LABELS: "true"
 
