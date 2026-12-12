@@ -27,7 +27,13 @@ Nenhuma.
 
 ## Aplicar (dono, com bancada)
 
-Nada aqui foi aplicado: este PR só versiona.
+**Aplicado em 2026-12-11**: a imagem do serviço foi trocada no Swarm para a
+de `stack.yml` (tag + digest), nó a nó, com `FailureAction: rollback`. A
+stack no Portainer **ainda aponta** para `portainer/templates`; ela não tem
+atualização automática, então não volta sozinha para `latest`. Trocar a
+origem para este repositório exige apagar e recriar a stack, o que derruba o
+próprio agente pelo qual o Portainer fala com o Swarm: fica para quando houver
+acesso ao nó (ou um ambiente local pelo socket) como plano B.
 
 Depois do servidor (`../portainer`), nunca antes. Como a stack aponta para
 o repositório `portainer/templates`, trocar a origem para este repositório

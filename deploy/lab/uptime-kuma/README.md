@@ -4,8 +4,8 @@ Uptime Kuma, público em `uptime.brenon.cloud` pelo túnel. Refs: HCS#48.
 
 | Peça | Valor |
 |------|-------|
-| Forma no ar | **container avulso** `uptime-kuma` no nó manager; não é stack nem serviço Swarm |
-| Imagem no ar | `docker.io/louislam/uptime-kuma:beta`, sem digest, de 2024-10 = **2.0.0-beta.0** (`/app/package.json`) |
+| Forma no ar | **container avulso** `uptime-kuma` no nó manager, recriado com os rótulos do Compose (projeto `uptime-kuma`); não é stack nem serviço Swarm |
+| Imagem no ar | `louislam/uptime-kuma:2.5.13-slim` com digest (= `stack.yml`), aplicada em 2026-12-11; antes era `:beta` = 2.0.0-beta.0 |
 | Porta | `3001` |
 | Dados | volume `uptime-kuma` em `/app/data` |
 
@@ -29,7 +29,8 @@ Nenhuma. Usuários e monitores vivem no volume.
 
 ## Aplicar (dono, no nó manager, com bancada)
 
-Nada aqui foi aplicado: este PR só versiona.
+**Aplicado em 2026-12-11** (backup frio do volume antes; detalhes na issue
+privada), pela API do Portainer, sem SSH.
 
 1. Backup do volume `uptime-kuma` com o container **parado** (o SQLite
    precisa estar fechado).
