@@ -75,9 +75,6 @@ services:
       # Papel vem dos grupos do Authentik (scope profile). Sem isto, todo login
       # cai no papel padrão (Viewer).
       - GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH=contains(groups[*], 'brenon-admins') && 'Admin' || contains(groups[*], 'brenon-ops') && 'Editor' || 'Viewer'
-      # TEMPORÁRIO (migração 9.5 → 13): religa as contas antigas ao login OIDC
-      # no primeiro acesso. Remover logo depois; ver README.md.
-      - GF_AUTH_OAUTH_ALLOW_INSECURE_EMAIL_LOOKUP=true
       - GF_SECURITY_ADMIN_USER=${GRAFANA_USER}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
       - GF_USERS_ALLOW_SIGN_UP=false

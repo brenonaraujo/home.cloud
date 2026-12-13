@@ -82,13 +82,13 @@ operador e reaplicar a stack com as imagens antigas.
 
 O Grafana 13 procura a conta pelo identificador (`sub`) que o Authentik envia.
 A conta criada no 9.5 não é achada por ele, e o login termina em
-`Failed to create user ... user not found` no log do Grafana. Conserto, em
-duas etapas:
+`Failed to create user ... user not found` no log do Grafana.
 
-1. `GF_AUTH_OAUTH_ALLOW_INSECURE_EMAIL_LOOKUP=true` no `stack.yml`: no primeiro
-   login o Grafana acha a conta pelo e-mail e grava o vínculo com o `sub`.
-2. Cada pessoa com conta antiga entra uma vez; depois, PR removendo essa linha.
-   O login segue pelo `sub`. **Não deixar ligada.**
+Corrigido em 2026-12-12: `GF_AUTH_OAUTH_ALLOW_INSECURE_EMAIL_LOOKUP=true` ficou
+ligada só até o primeiro login, quando o Grafana achou a conta pelo e-mail e
+gravou o vínculo com o `sub`. Depois a linha saiu do `stack.yml`. Se outra conta
+antiga tiver o mesmo erro, repetir: ligar, a pessoa entra uma vez, desligar.
+**Não deixar ligada.**
 
 O papel no Grafana vem do grupo no Authentik
 (`GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH`): `brenon-admins` → Admin,
