@@ -11,7 +11,7 @@ Refs: HCS#55 (`portainer/template-swarm-monitoring`), HCS#59 (`cadvisor`).
 | Stack Portainer | `swarm-monitoring`, tipo Swarm, **stack Git** (este `stack.yml`, webhook + polling 5 min; ver `../README.md`) |
 | Arquivo | `stack.yml` + `grafana/*.yaml` (provisionamento) + `prometheus/prometheus.yml.example` (modelo) |
 | Grafana | porta 3000 (ingress), nó manager com label `monitoring` |
-| Prometheus | sem porta publicada; config no nó em `/etc/prometheus` (bind) |
+| Prometheus | porta 9090 em `mode: host` só no nó dele (LAN), com `--web.enable-remote-write-receiver` para o k6 do voting-platform-mvp (`/api/v1/write`); config no nó em `/etc/prometheus` (bind) |
 | cAdvisor / node-exporter | `global`, portas 8080 / 9100 em `mode: host` em todo nó |
 
 ## De → para
