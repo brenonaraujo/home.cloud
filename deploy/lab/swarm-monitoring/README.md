@@ -78,6 +78,26 @@ Mudanças daqui para a frente: PR neste arquivo → `lab-ci` → merge →
 Volta: restaurar o volume `swarm-monitoring_grafana-data` do backup do
 operador e reaplicar a stack com as imagens antigas.
 
+### Login OIDC depois da troca 9.5 → 13
+
+O Grafana 13 procura a conta pelo identificador (`sub`) que o Authentik envia.
+A conta criada no 9.5 não é achada por ele, e o login termina em
+`Failed to create user ... user not found` no log do Grafana. Conserto, em
+duas etapas:
+
+1. `GF_AUTH_OAUTH_ALLOW_INSECURE_EMAIL_LOOKUP=true` no `stack.yml`: no primeiro
+   login o Grafana acha a conta pelo e-mail e grava o vínculo com o `sub`.
+2. Cada pessoa com conta antiga entra uma vez; depois, PR removendo essa linha.
+   O login segue pelo `sub`. **Não deixar ligada.**
+
+O papel no Grafana vem do grupo no Authentik
+(`GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH`): `brenon-admins` → Admin,
+`brenon-ops` → Editor, demais → Viewer.
+
+Ao conferir uma atualização do Grafana, fazer um login completo: o
+redirecionamento para o Authentik e o `/api/health` passam mesmo com o login
+quebrado.
+
 ### Riscos conhecidos da troca
 
 - **Grafana 9.5 → 13**: o banco SQLite migra na largada (só para a
