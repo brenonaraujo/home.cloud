@@ -15,6 +15,14 @@ Evolution API (WhatsApp), em `https://evolution.clinicsy.app`. Refs: HCS#37.
 |-------|--------|---------|
 | `evoapicloud/evolution-api:latest` (2.3.7) | `evoapicloud/evolution-api:v2.3.8` | última estável. A 2.4.0 (ainda RC) **exige ativação de licença** no servidor da Evolution Foundation, senão a API responde 503: não é troca de patch |
 
+## Divergência encontrada (texto da stack × serviço no ar)
+
+O serviço no ar estava à frente do texto guardado no Portainer. Este
+`stack.yml` segue o que roda em `DATABASE_SAVE_DATA_NEW_MESSAGE`,
+`DATABASE_SAVE_MESSAGE_UPDATE`, `DATABASE_SAVE_DATA_CONTACTS` e
+`DATABASE_SAVE_DATA_CHATS` (`true`: a instância grava conversas, contatos e
+mensagens no PostgreSQL). `LOG_LEVEL` fica `error` (no ar estava `DEBUG`).
+
 ## Verificação
 
 Imagens novas varridas com Trivy (2026-12-11, HIGH+CRITICAL). O resultado por
