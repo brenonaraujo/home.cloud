@@ -165,6 +165,9 @@ services:
     # Fora das issues, mas da mesma stack: era prom/node-exporter:v1.5.0 (2022-11).
     image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     command:
+      # Sem --path.rootfs o coletor de filesystem só via o overlay do contêiner: no vserver o
+      # /mnt/extra_space (Postgres da vote-v2, voting-platform-mvp#95/#98) não tinha série.
+      - '--path.rootfs=/rootfs'
       - '--path.sysfs=/host/sys'
       - '--path.procfs=/host/proc'
       # Substitui --collector.filesystem.ignored-mount-points (obsoleto; sai na 2.0).
