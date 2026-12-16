@@ -41,3 +41,15 @@ scrape_configs:
   - targets: ['<IP_NO_VSERVER_WG>:8080']
     labels:
       node: '<NOME_NO_VSERVER>'
+
+# Sinal da cópia do banco da Urna v2 (voting-platform-mvp#150/#157, stack
+# `vote-v2-copia`): node-exporter só com o coletor textfile, publicado em
+# `mode: host` na 9157 do nó que tem a label `vote-v2-copia.destino=true`.
+# Trocar o nó de destino = trocar este alvo. As regras (VoteV2Copia*) entram
+# pelo `lab.py observability` da vote-v2, não por aqui.
+- job_name: 'vote-v2-copia'
+  scrape_interval: 30s
+  static_configs:
+  - targets: ['<IP_NO_DESTINO_DA_COPIA>:9157']
+    labels:
+      node: '<NOME_NO_DESTINO_DA_COPIA>'
