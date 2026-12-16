@@ -1,20 +1,19 @@
 # cloudflared — conector do túnel `home-server` da Cloudflare.
 #
-# NÃO é stack do Portainer: é um serviço avulso do Swarm
-# (`cloudflared-tunnel`, criado com `docker service create`). Reconstruído
-# do spec no ar, lido só com GET em 2026-12-11
-# (GET /endpoints/<ENDPOINT_ID>/docker/services/cloudflared-tunnel):
-#   imagem cloudflare/cloudflared:2026.8.3, modo global nos nós com
-#   label core=true, rede `host`, segredo Swarm externo `cf_tunnel_token`
-#   montado em /run/secrets/tunnel_token, restart any/5s, update stop-first.
+# Um conector ativo por vez, na ordem dos nós (label do nó `tunel` = 1, 2, 3).
+# A Cloudflare não escolhe entre conectores do mesmo túnel e o Swarm não tem
+# "prefira este nó": quem faz a ordem é o serviço `prioridade` (prioridade.py),
+# que deixa ligado só o conector de maior prioridade que está de pé.
+#
+# Os três conectores nascem com 1 réplica de propósito: sem o `prioridade`
+# (ou logo depois de um deploy) ficam os três ligados, que é o estado seguro.
 #
 # HCS#36: tag fixa 2026.12.0 (última estável).
 #
 # Segredo: o token do túnel é um secret do Swarm que já existe
 # (`cf_tunnel_token`), nunca variável nem arquivo no git.
 #
-# Ver README.md: aplicar como stack cria um serviço novo
-# (`cloudflared_cloudflared`); o avulso sai depois que o novo conectar.
+# Ver README.md (regras, manutenção sem queda, volta).
 
 version: "3.8"
 
@@ -23,36 +22,114 @@ x-lab:
   kind: swarm
   smoke_url: https://brenon.cloud/
 
+x-conector: &conector
+  image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+  command:
+    - tunnel
+    - --metrics
+    - 127.0.0.1:20250
+    - --protocol
+    - http2
+    - --edge-ip-version
+    - "4"
+    - run
+    - --dns-resolver-addrs
+    - 1.1.1.1:53
+    - --token-file
+    - /run/secrets/tunnel_token
+  # Sem conexão com a borda = não saudável: a tarefa cai e o `prioridade` vê.
+  healthcheck:
+    test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20250", "ready"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+  secrets:
+    - source: cf_tunnel_token
+      target: tunnel_token
+      mode: 0444
+  networks:
+    - hostnet
+
 services:
-  cloudflared:
-    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
-    command:
-      - tunnel
-      - --protocol
-      - http2
-      - --edge-ip-version
-      - "4"
-      - run
-      - --dns-resolver-addrs
-      - 1.1.1.1:53
-      - --token-file
-      - /run/secrets/tunnel_token
-    secrets:
-      - source: cf_tunnel_token
-        target: tunnel_token
-        mode: 0444
-    networks:
-      - hostnet
+  conector-1:
+    <<: *conector
     deploy:
-      mode: global
+      mode: replicated
+      replicas: 1
+      labels:
+        lab.tunel.prioridade: "1"
       placement:
         constraints:
-          - node.labels.core == true
+          - node.labels.tunel == 1
       restart_policy:
         condition: any
         delay: 5s
       update_config:
         order: stop-first
+
+  conector-2:
+    <<: *conector
+    deploy:
+      mode: replicated
+      replicas: 1
+      labels:
+        lab.tunel.prioridade: "2"
+      placement:
+        constraints:
+          - node.labels.tunel == 2
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        order: stop-first
+
+  conector-3:
+    <<: *conector
+    deploy:
+      mode: replicated
+      replicas: 1
+      labels:
+        lab.tunel.prioridade: "3"
+      placement:
+        constraints:
+          - node.labels.tunel == 3
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        order: stop-first
+
+  # Laço da ordem. Precisa da API do Swarm, por isso roda num manager com o
+  # socket do Docker. Não abre porta. Erro = não mexe em nada.
+  prioridade:
+    image: python:3.13.18-alpine3.25@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56
+    command: ["python3", "-u", "/prioridade.py"]
+    configs:
+      - source: prioridade_py
+        target: /prioridade.py
+        mode: 0444
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: "0.20"
+          memory: 64M
+      restart_policy:
+        condition: any
+        delay: 5s
+
+# Config do Swarm não muda no lugar: ao editar prioridade.py, suba o sufixo.
+configs:
+  prioridade_py:
+    name: cloudflared_prioridade_v1
+    file: ./prioridade.py
 
 secrets:
   cf_tunnel_token:

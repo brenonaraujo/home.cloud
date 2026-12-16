@@ -35,6 +35,15 @@ jobs:
           persist-credentials: false
       - name: Testes do lab_stacks.py
         run: python3 .github/scripts/lab_stacks_test.py
+      - name: Testes das stacks (deploy/lab/*/*_test.py)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for t in deploy/lab/*/*_test.py; do
+            echo "::group::$t"
+            python3 "$t" -v
+            echo "::endgroup::"
+          done
       - name: Config (Env falso), imagem tag+digest, segredo literal
         id: check
         env:
